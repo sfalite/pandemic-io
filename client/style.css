@@ -22,6 +22,9 @@ html, body, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; back
 .eyebrow, .top-stat span, .panel-heading, .progress-label { font-size: 9px; letter-spacing: .13em; font-weight: 850; color: var(--muted); }
 .top-stat { min-width: 82px; margin-left: auto; display: grid; gap: 5px; }
 .top-stat b { font-size: 13px; letter-spacing: .04em; }
+#music-toggle { flex: 0 0 auto; margin-left: 4px; padding: 9px 10px; border: 1px solid #65e6ad55; border-radius: 9px; background: #65e6ad12; color: #dff9e9; font: 800 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; white-space: nowrap; }
+#music-toggle[aria-pressed="true"] { background: #65e6ad2b; border-color: #65e6ad; color: #8af0be; }
+#music-toggle:hover { background: #65e6ad22; }
 #left-panel, #right-panel { top: 100px; width: 244px; padding: 15px; border-radius: 14px; }
 #left-panel { left: 14px; }
 #right-panel { right: 14px; }
@@ -66,6 +69,7 @@ kbd { padding: 4px 5px; border: 1px solid #ffffff22; border-radius: 5px; backgro
   .top-stat { min-width: 55px; }
   .top-stat span { font-size: 7px; }
   .top-stat b { font-size: 10px; }
+  #music-toggle { padding: 7px 7px; font-size: 8px; }
   #left-panel { left: 8px; top: 72px; width: 180px; padding: 10px; }
   #right-panel { right: 8px; top: 72px; width: 180px; padding: 10px; }
   .panel-heading { margin-bottom: 8px; font-size: 8px; }
@@ -86,23 +90,9 @@ kbd { padding: 4px 5px; border: 1px solid #ffffff22; border-radius: 5px; backgro
   #right-panel { width: 151px; }
   .brand-copy { min-width: 0; }
   .top-stat { min-width: 42px; }
+  #music-toggle { padding: 6px 6px; font-size: 7px; letter-spacing: 0; }
   #left-panel, #right-panel { font-size: 9px; }
   .objective { font-size: 8px; }
   .tools-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   #status { max-width: 90%; font-size: 9px; }
 }
-
-.audio-toggle {
-  width: 100%;
-  margin-top: 10px;
-  padding: 9px 10px;
-  border: 1px solid #65e6ad55;
-  border-radius: 9px;
-  background: rgba(83, 213, 157, .09);
-  color: #dff9e9;
-  font: 800 10px/1.2 ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: .04em;
-  cursor: pointer;
-}
-.audio-toggle:hover { background: rgba(83, 213, 157, .16); }
-.audio-toggle[aria-pressed="true"] { background: rgba(83, 213, 157, .22); border-color: #65e6ad99; }
