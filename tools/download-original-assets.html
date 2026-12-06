@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pandemic.io — Get original assets</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101b18;color:#edf7f2;font:16px/1.5 system-ui,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px}.panel{width:min(760px,100%);background:#152521;border:1px solid #34564a;border-radius:18px;padding:24px;box-shadow:0 22px 80px #0005}h1{font-size:clamp(24px,4vw,36px);margin:0 0 8px;color:#81efb6}p{color:#c1d7ce}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}button{background:#81efb6;color:#10251b;border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:15px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#263d35;color:#edf7f2;border:1px solid #42675a}#status{font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;background:#0a1411;border:1px solid #29473c;border-radius:10px;min-height:120px;max-height:320px;overflow:auto;padding:12px}small{color:#99b8aa}.ok{color:#8ff0b1}.bad{color:#ffb3a6}.note{font-size:13px}
+</style>
+</head>
+<body><main class="panel">
+<h1>Pandemic.io — Original Assets</h1>
+<p>This offline helper downloads original map artwork, character/prop sprites, background music and symptom sounds from the URLs retained in the classic game export. It uses only your browser; Node.js and external JavaScript libraries are not required.</p>
+<div class="actions"><button id="download">Download original assets ZIP</button><button id="clear" class="secondary">Clear log</button></div>
+<p class="note">The ZIP contains files under <code>assets/classic/media/</code>. After it downloads, extract it into the root of your extracted <code>pandemic-io-revival</code> folder and allow files to merge/overwrite. Only game-map, character, medical/illness, music and symptom-effect assets are included.</p>
+<div id="status" role="status" aria-live="polite">Ready. Press “Download original assets ZIP”.</div>
+<p class="note"><small>If the browser blocks a source because of CORS, the log will name that file. The project’s existing local fallback remains available for assets that fail.</small></p>
+</main>
+<script>
+'use strict';
+const ASSETS = [
+  {path:'assets/classic/media/tilesheet.png',url:'https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png',label:'Original map tilesheet'},
+  {path:'assets/classic/media/player.png',url:'https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png',label:'Player sprite'},
+  {path:'assets/classic/media/civilian.png',url:'https://cache.modd.io/asset/spriteImage/1588201026472_Human%20Man%20Person.png',label:'Civilian sprite'},
+  {path:'assets/classic/media/ghost.png',url:'https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png',label:'Ghost sprite'},
+  {path:'assets/classic/media/wall.png',url:'https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png',label:'Wall prop'},
+  {path:'assets/classic/media/bouncy-wall.png',url:'https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png',label:'Bouncy wall prop'},
+  {path:'assets/classic/media/bed.png',url:'https://cache.modd.io/asset/spriteImage/1593722553942_1.png',label:'Bed prop'},
+  {path:'assets/classic/media/small-box.png',url:'https://cache.modd.io/asset/spriteImage/1593646496078_1.png',label:'Small box prop'},
+  {path:'assets/classic/media/green-bed.png',url:'https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png',label:'Green bed prop'},
+  {path:'assets/classic/media/research-cure.png',url:'https://cache.modd.io/asset/spriteImage/1732678339713_potion3.png',label:'Cure research icon'},
+  {path:'assets/classic/media/pill.png',url:'https://cache.modd.io/asset/spriteImage/1588274229831_Red%20Pill.png',label:'Pill icon'},
+  {path:'assets/classic/media/scanner.png',url:'https://cache.modd.io/asset/spriteImage/1588724901651_Flashlight.png',label:'Scanner icon'},
+  {path:'assets/classic/media/covid-mask.png',url:'https://cache.modd.io/asset/spriteImage/1620269567581_New_Piskel-1.png_(5).png',label:'Mask icon'},
+  {path:'assets/classic/media/vaccine.png',url:'https://cache.modd.io/asset/spriteImage/1589827135807_leaf.png',label:'Vaccine icon'},
+  {path:'assets/classic/media/cleaner.png',url:'https://cache.modd.io/asset/spriteImage/1589828378177_leaf.png',label:'Cleaner icon'},
+  {path:'assets/classic/media/virus.png',url:'https://cache.modd.io/asset/spriteImage/1774315714996_virus.png',label:'Virus sprite'},
+  {path:'assets/classic/media/vomit.png',url:'https://cache.modd.io/asset/spriteImage/1774227399309_vomit_(1).png',label:'Vomit symptom sprite'},
+  {path:'assets/classic/media/diarrhea.png',url:'https://cache.modd.io/asset/spriteImage/1774227302020_diarreia_(1).png',label:'Diarrhea symptom sprite'},
+  {path:'assets/classic/media/cleaner-bubble.png',url:'https://cache.modd.io/asset/spriteImage/1695076458368_bubble_less_HD.png',label:'Cleaner effect sprite'},
+  {path:'assets/classic/media/scanner-circle.png',url:'https://cache.modd.io/asset/spriteImage/1588821980714_Green_Laser_Circle.png',label:'Scanner effect sprite'},
+  {path:'assets/classic/media/logo.png',url:'https://cache.modd.io/asset/spriteImage/1774228383157_logo.08e05f95.png',label:'Game logo'},
+  {path:'assets/classic/media/cover.png',url:'https://cache.modd.io/1501275562940_two%20houses%20cover.png',label:'Game cover'},
+  {path:'assets/classic/media/tilesets/tilesheet-complete.png',url:'https://cache.modd.io/two_houses-0.18/tilesheet.png',label:'Shared environment tilesheet'},
+  {path:'assets/classic/media/tilesets/2x1.png',url:'https://cache.modd.io/two_houses-0.18/2x1.png',label:'2x1 tileset'},
+  {path:'assets/classic/media/tilesets/2x3.png',url:'https://cache.modd.io/two_houses-0.18/2x3.png',label:'2x3 tileset'},
+  {path:'assets/classic/media/tilesets/3x1.png',url:'https://cache.modd.io/two_houses-0.18/3x1.png',label:'3x1 tileset'},
+  {path:'assets/classic/media/tilesets/3x4.png',url:'https://cache.modd.io/two_houses-0.18/3x4.png',label:'3x4 tileset'},
+  {path:'assets/classic/media/tilesets/shop.png',url:'https://cache.modd.io/two_houses-0.18/spritesheet/shop.png',label:'Shop tileset'},
+  {path:'assets/classic/media/pandemic-ambient-loop.mp3',url:'https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3',label:'Original background music'},
+  {path:'assets/classic/media/cough.mp3',url:'https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3',label:'Cough sound'},
+  {path:'assets/classic/media/scream.mp3',url:'https://cache.modd.io/asset/sound/1773616299597_man_scream1.mp3',label:'Scream sound'},
+  {path:'assets/classic/media/poo.mp3',url:'https://cache.modd.io/asset/sound/1770943873056_wet-fart_1.mp3',label:'Poo symptom sound'},
+  {path:'assets/classic/media/sneeze.mp3',url:'https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3',label:'Sneeze sound'},
+  {path:'assets/classic/media/vomit.mp3',url:'https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3',label:'Vomit sound'}
+];
+const logBox=document.querySelector('#status'),button=document.querySelector('#download');
+function log(message,cls=''){const line=document.createElement('div');if(cls)line.className=cls;line.textContent=message;logBox.appendChild(line);logBox.scrollTop=logBox.scrollHeight;}
+function concat(parts){let len=0;for(const p of parts)len+=p.length;const out=new Uint8Array(len);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
+const CRC_TABLE=(()=>{const a=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);a[n]=c>>>0;}return a;})();
+function crc32(data){let c=0xffffffff;for(let i=0;i<data.length;i++)c=CRC_TABLE[(c^data[i])&255]^(c>>>8);return(c^0xffffffff)>>>0;}
+function makeZip(files){const enc=new TextEncoder(),locals=[],centrals=[];let localOffset=0;const dosTime=0,dosDate=0x21;
+ for(const file of files){const name=enc.encode(file.path),data=file.bytes,crc=crc32(data);const h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint16(8,0,true);v.setUint16(10,dosTime,true);v.setUint16(12,dosDate,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);v.setUint16(28,0,true);locals.push(h,name,data);
+ const c=new Uint8Array(46),d=new DataView(c.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x0800,true);d.setUint16(10,0,true);d.setUint16(12,dosTime,true);d.setUint16(14,dosDate,true);d.setUint32(16,crc,true);d.setUint32(20,data.length,true);d.setUint32(24,data.length,true);d.setUint16(28,name.length,true);d.setUint16(30,0,true);d.setUint16(32,0,true);d.setUint16(34,0,true);d.setUint16(36,0,true);d.setUint32(38,0,true);d.setUint32(42,localOffset,true);centrals.push(c,name);localOffset+=h.length+name.length+data.length;
+ }
+ const centralBytes=concat(centrals),localBytes=concat(locals),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralBytes.length,true);ev.setUint32(16,localBytes.length,true);ev.setUint16(20,0,true);return concat([localBytes,centralBytes,end]);}
+function downloadBlob(bytes,name,type){const blob=new Blob([bytes],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+document.querySelector('#clear').addEventListener('click',()=>{logBox.textContent='';});
+button.addEventListener('click',async()=>{button.disabled=true;logBox.textContent='';log('Fetching original sources from the classic export…');const files=[],failed=[];
+ for(let i=0;i<ASSETS.length;i++){const item=ASSETS[i];try{const response=await fetch(item.url,{mode:'cors',cache:'no-cache'});if(!response.ok)throw new Error('HTTP '+response.status);const bytes=new Uint8Array(await response.arrayBuffer());if(!bytes.length)throw new Error('empty file');files.push({path:item.path,bytes});log(`OK  ${i+1}/${ASSETS.length}  ${item.label}  (${bytes.length.toLocaleString()} bytes)`,'ok');}catch(error){const reason=error&&error.message?error.message:String(error);failed.push({path:item.path,url:item.url,error:reason});log(`FAIL  ${item.label} — ${reason}`,'bad');}}
+ if(files.length){const report={title:'Pandemic.io original asset pack',downloadedAt:new Date().toISOString(),downloaded:files.map((f)=>({path:f.path,bytes:f.bytes.length,source:ASSETS.find(a=>a.path===f.path)?.url||''})),failed};files.push({path:'assets/classic/original-assets-report.json',bytes:new TextEncoder().encode(JSON.stringify(report,null,2))});const zip=makeZip(files);downloadBlob(zip,'pandemic-original-assets.zip','application/zip');log(`Finished: ${files.length-1} original files packed. ZIP size ${(zip.length/1024/1024).toFixed(2)} MiB.`,'ok');if(failed.length)log(`${failed.length} source(s) were blocked or unavailable. See original-assets-report.json in the ZIP.`,'bad');log('Extract pandemic-original-assets.zip into the root of pandemic-io-revival and let the files merge/overwrite.');}else{log('No files could be fetched. The browser may be blocking cross-origin requests; local fallback art remains unchanged.','bad');}
+ button.disabled=false;
+});
+</script>
+</body></html>
