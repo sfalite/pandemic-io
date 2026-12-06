@@ -1,143 +1,488 @@
 import { playInWorker, canvas2d, controls, mergeSelf } from "@moddio/client/browser";
+import { CLASSIC_MAP } from "./classic-map.js";
+import { CLASSIC_REFERENCE } from "./classic-reference.js";
+import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
+import { WALL_ROWS } from "./collision-grid.js";
 
 type Player = {
-  id: string;
-  name: string;
-  x: number;
-  y: number;
-  move: [number, number];
-  color: number;
+  id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
+  fire: boolean; doses: number; cleanerCharges: number; blowerCharges: number; maskOn: boolean;
+  infected: boolean; scans: number; cures: number;
 };
-
-type GameState = {
-  players: Record<string, Player>;
+type Civilian = {
+  id: string; x: number; y: number; infected: boolean; dead: boolean; recovered: boolean;
+  symptomatic: boolean; symptom: string; scannedUntil: number; illnessTicks: number;
 };
+type Pulse = { id: number; kind: string; x: number; y: number; radius: number; expiresAt: number };
+type SterileZone = { id: number; x: number; y: number; radius: number; expiresAt: number };
+type Round = {
+  phase: "briefing" | "active" | "victory" | "overrun"; difficulty: string; infectionRate: number; lethality: number;
+  elapsedFrames: number; cureProgress: number; cureDiscovered: boolean; infected: number; healthy: number;
+  recovered: number; deaths: number; playerInfections: number; message: string; messageUntil: number;
+};
+type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
+type Layer = { name: string; type: string; visible?: boolean; opacity?: number; data?: readonly number[]; objects?: Array<Record<string, number | string | boolean>>; width?: number; height?: number };
 
-const WORLD_WIDTH = 2400;
-const WORLD_HEIGHT = 1600;
-const PLAYER_RADIUS = 18;
-const COLORS = [
-  "#61e6b2",
-  "#70a7ff",
-  "#ffbd69",
-  "#ff718b",
-  "#c49bff",
-  "#f5e66b",
-  "#6de0e8",
-  "#ff9666"
-];
+const TILE = CLASSIC_MAP.tileWidth;
+const MAP_COLS = CLASSIC_MAP.width;
+const MAP_ROWS = CLASSIC_MAP.height;
+const WORLD_WIDTH = MAP_COLS * TILE;
+const WORLD_HEIGHT = MAP_ROWS * TILE;
+const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Baseball Bat"];
+const PLAYER_SKIN_URL = CLASSIC_REFERENCE.sprites.player;
+const CIVILIAN_SKIN_URL = CLASSIC_REFERENCE.sprites.civilian;
+const TILESET = MODU_RUNTIME_MANIFEST.assets.tilesets[0];
+const TILESET_DATA = CLASSIC_MAP.tilesets[0];
 
-const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas");
-const status = document.querySelector<HTMLDivElement>("#status");
-const playerCount = document.querySelector<HTMLDivElement>("#player-count");
-
-if (!canvas || !status || !playerCount) {
-  throw new Error("Game page is missing a required UI element.");
+function requiredElement<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Pandemic.io is missing required element: ${selector}`);
+  return element;
 }
 
-const view = canvas2d(canvas);
-const keys = controls(canvas);
+const canvas = requiredElement<HTMLCanvasElement>("#game-canvas");
+const status = requiredElement<HTMLDivElement>("#status");
+const statusDot = requiredElement<HTMLDivElement>("#status-dot");
+const playerCount = requiredElement<HTMLSpanElement>("#player-count");
+const phaseLabel = requiredElement<HTMLDivElement>("#phase-label");
+const difficultyEl = requiredElement<HTMLSpanElement>("#difficulty");
+const infectedCount = requiredElement<HTMLSpanElement>("#infected-count");
+const healthyCount = requiredElement<HTMLSpanElement>("#healthy-count");
+const recoveredCount = requiredElement<HTMLSpanElement>("#recovered-count");
+const deathCount = requiredElement<HTMLSpanElement>("#death-count");
+const playerStatus = requiredElement<HTMLSpanElement>("#player-status");
+const curePercent = requiredElement<HTMLSpanElement>("#cure-percent");
+const cureBar = requiredElement<HTMLDivElement>("#cure-bar");
+const objective = requiredElement<HTMLDivElement>("#objective");
+const doseCount = requiredElement<HTMLSpanElement>("#dose-count");
+const cleanerCount = requiredElement<HTMLSpanElement>("#cleaner-count");
+const blowerCount = requiredElement<HTMLSpanElement>("#blower-count");
+const maskStatus = requiredElement<HTMLSpanElement>("#mask-status");
+const toast = requiredElement<HTMLDivElement>("#toast");
+const connectionError = requiredElement<HTMLDivElement>("#connection-error");
 
-const game = await playInWorker({
-  input: () => {
-    const move = keys.move();
-    return {
-      move: [
-        Math.round(move[0] * 127),
-        Math.round(move[1] * 127)
-      ]
-    };
-  }
+const view = canvas2d(canvas);
+const keys = controls(canvas, { buttons: [
+  { key: "e", label: "Cure" }, { key: "q", label: "Tool" },
+  { key: "m", label: "Mask" }, { key: "r", label: "Research" }
+] });
+
+function loadImage(url: string): HTMLImageElement {
+  const img = new Image();
+  if (url) img.src = url;
+  return img;
+}
+const tilesImage = loadImage(TILESET?.url || TILESET_DATA.image);
+const playerImage = loadImage(PLAYER_SKIN_URL);
+const civilianImage = loadImage(CIVILIAN_SKIN_URL);
+
+let latestPlayer: Player | null = null;
+let cameraX = WORLD_WIDTH / 2;
+let cameraY = WORLD_HEIGHT / 2;
+let cameraScale = 1;
+let selectedTool = 0;
+let lastToast = "";
+let lastToastUntil = 0;
+let lastMessageShown = "";
+let lastMessageUntil = 0;
+let mouseWorldX = cameraX;
+let mouseWorldY = cameraY;
+let lastUiPhase = "";
+
+function held(key: string): boolean {
+  const control = keys as unknown as { keys?: Set<string> | string[]; heldKeys?: Set<string> | string[] };
+  const current = control.keys ?? control.heldKeys;
+  if (current instanceof Set) return current.has(key);
+  if (Array.isArray(current)) return current.includes(key);
+  return false;
+}
+function setText(el: HTMLElement, value: string): void {
+  if (el.textContent !== value) el.textContent = value;
+}
+function showToast(message: string, until = 0): void {
+  lastToast = message;
+  lastToastUntil = until;
+  setText(toast, message);
+  toast.classList.add("visible");
+}
+function selectTool(index: number): void {
+  selectedTool = Math.max(0, Math.min(TOOLS.length - 1, index));
+  document.querySelectorAll<HTMLButtonElement>("button.tool").forEach(button => {
+    button.classList.toggle("selected", Number(button.dataset.tool) === selectedTool);
+  });
+}
+document.querySelectorAll<HTMLButtonElement>("button.tool").forEach(button => {
+  button.addEventListener("click", () => selectTool(Number(button.dataset.tool)));
 });
 
-status.textContent = "Connected — move with WASD or arrow keys";
-
-game.onFrame(({ state, self }) => {
-  const current = state as GameState;
-  const merged = mergeSelf(current, self, "players", game.player) as GameState;
-  const players = merged?.players ?? {};
-  const me = players[game.player];
-
-  const ctx = view.begin("#17251f");
-  const width = view.width;
-  const height = view.height;
-
-  if (!me) {
-    playerCount.textContent = `Players: ${Object.keys(players).length}`;
+function getCameraScale(): number {
+  return Math.max(0.54, Math.min(1.0, view.width / 1150));
+}
+function clampCamera(): void {
+  cameraScale = getCameraScale();
+  const visibleWidth = view.width / cameraScale;
+  const visibleHeight = view.height / cameraScale;
+  cameraX = visibleWidth >= WORLD_WIDTH ? WORLD_WIDTH / 2 : Math.max(visibleWidth / 2, Math.min(WORLD_WIDTH - visibleWidth / 2, cameraX));
+  cameraY = visibleHeight >= WORLD_HEIGHT ? WORLD_HEIGHT / 2 : Math.max(visibleHeight / 2, Math.min(WORLD_HEIGHT - visibleHeight / 2, cameraY));
+}
+function wallAt(tx: number, ty: number): boolean {
+  if (tx < 0 || ty < 0 || tx >= MAP_COLS || ty >= MAP_ROWS) return true;
+  return WALL_ROWS[ty].charAt(tx) === "1";
+}
+function fallbackTile(ctx: CanvasRenderingContext2D, layerName: string, gid: number, x: number, y: number): void {
+  if (layerName === "floor") {
+    const colors = ["#405347", "#46594a", "#3e5145", "#4b5b4d", "#394b40", "#4a5548"];
+    ctx.fillStyle = colors[Math.abs(gid) % colors.length];
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.strokeStyle = "#ffffff08";
+    ctx.strokeRect(x + .5, y + .5, TILE - 1, TILE - 1);
+    if (gid % 9 === 0) {
+      ctx.fillStyle = "#71806b22";
+      ctx.fillRect(x + 9, y + 13, 5, 3);
+      ctx.fillRect(x + 37, y + 46, 8, 2);
+    }
     return;
   }
-
-  // Camera follows the local player while remaining inside the world bounds.
-  const cameraX = Math.max(width / 2, Math.min(WORLD_WIDTH - width / 2, me.x));
-  const cameraY = Math.max(height / 2, Math.min(WORLD_HEIGHT - height / 2, me.y));
-  const ox = width / 2 - cameraX;
-  const oy = height / 2 - cameraY;
-
+  if (layerName === "walls") {
+    ctx.fillStyle = "#151c1a";
+    ctx.fillRect(x + 2, y + 4, TILE - 4, TILE - 4);
+    ctx.fillStyle = gid % 4 === 0 ? "#686c62" : "#797b70";
+    ctx.fillRect(x + 1, y + 1, TILE - 3, TILE - 5);
+    ctx.fillStyle = "#a5a392";
+    ctx.fillRect(x + 4, y + 4, TILE - 12, 5);
+    ctx.fillStyle = "#424b43";
+    ctx.fillRect(x + 5, y + 15, TILE - 15, TILE - 23);
+    return;
+  }
+  if (layerName === "trees") {
+    ctx.fillStyle = "#0c1b12aa";
+    ctx.beginPath(); ctx.ellipse(x + 34, y + 40, 20, 17, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#285b3c";
+    ctx.beginPath(); ctx.ellipse(x + 30, y + 28, 22, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#3b754b";
+    ctx.beginPath(); ctx.ellipse(x + 24, y + 23, 13, 11, -.3, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawTile(ctx: CanvasRenderingContext2D, layerName: string, rawGid: number, x: number, y: number, width: number = TILE, height: number = TILE): void {
+  const gid = rawGid & 0x1fffffff;
+  if (!gid) return;
+  const index = gid - TILESET_DATA.firstGid;
+  const canDrawAtlas = tilesImage.complete && tilesImage.naturalWidth > 0 && index >= 0 && index < TILESET_DATA.tileCount;
+  if (!canDrawAtlas) {
+    fallbackTile(ctx, layerName, gid, x, y);
+    return;
+  }
+  const sx = (index % TILESET_DATA.columns) * TILESET_DATA.tileWidth;
+  const sy = Math.floor(index / TILESET_DATA.columns) * TILESET_DATA.tileHeight;
+  const flipH = (rawGid & 0x80000000) !== 0;
+  const flipV = (rawGid & 0x40000000) !== 0;
+  const flipD = (rawGid & 0x20000000) !== 0;
+  if (!flipH && !flipV && !flipD) {
+    ctx.drawImage(tilesImage, sx, sy, TILESET_DATA.tileWidth, TILESET_DATA.tileHeight, x, y, width, height);
+    return;
+  }
   ctx.save();
-  ctx.translate(ox, oy);
-
-  // Arena floor.
-  ctx.fillStyle = "#20382c";
-  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-
-  // Subtle grid to make movement and the camera easier to read.
-  ctx.strokeStyle = "#ffffff0b";
-  ctx.lineWidth = 1;
-  const grid = 80;
-  for (let x = 0; x <= WORLD_WIDTH; x += grid) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, WORLD_HEIGHT);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= WORLD_HEIGHT; y += grid) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(WORLD_WIDTH, y);
-    ctx.stroke();
-  }
-
-  // World boundary.
-  ctx.strokeStyle = "#72e5b5";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, WORLD_WIDTH - 8, WORLD_HEIGHT - 8);
-
-  for (const id of Object.keys(players).sort()) {
-    const player = players[id];
-    const color = COLORS[player.color] ?? COLORS[0];
-
-    // Shadow.
-    ctx.beginPath();
-    ctx.ellipse(player.x, player.y + 5, PLAYER_RADIUS + 2, PLAYER_RADIUS - 2, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#0005";
-    ctx.fill();
-
-    // Player body.
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-
-    if (id === game.player) {
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#ffffff";
-      ctx.stroke();
-    } else {
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#0b1714";
-      ctx.stroke();
-    }
-
-    // Player label.
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.fillStyle = "#08110e";
-    ctx.fillText(player.name || "Player", player.x + 1, player.y - PLAYER_RADIUS - 7 + 1);
-    ctx.fillStyle = "#f3fff9";
-    ctx.fillText(player.name || "Player", player.x, player.y - PLAYER_RADIUS - 7);
-  }
-
+  ctx.translate(x + width / 2, y + height / 2);
+  if (flipD) ctx.rotate(Math.PI / 2);
+  ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+  ctx.drawImage(tilesImage, sx, sy, TILESET_DATA.tileWidth, TILESET_DATA.tileHeight, -width / 2, -height / 2, width, height);
   ctx.restore();
-  playerCount.textContent = `Players: ${Object.keys(players).length}`;
-});
+}
+function visibleTileBounds(): { left: number; top: number; right: number; bottom: number } {
+  return {
+    left: Math.max(0, Math.floor((cameraX - view.width / (2 * cameraScale)) / TILE) - 1),
+    top: Math.max(0, Math.floor((cameraY - view.height / (2 * cameraScale)) / TILE) - 1),
+    right: Math.min(MAP_COLS - 1, Math.ceil((cameraX + view.width / (2 * cameraScale)) / TILE) + 1),
+    bottom: Math.min(MAP_ROWS - 1, Math.ceil((cameraY + view.height / (2 * cameraScale)) / TILE) + 1)
+  };
+}
+function drawTileLayer(ctx: CanvasRenderingContext2D, layer: Layer, bounds: ReturnType<typeof visibleTileBounds>): void {
+  if (!layer.visible || layer.type !== "tilelayer" || !layer.data) return;
+  const opacity = layer.opacity ?? 1;
+  const left = bounds.left, right = bounds.right, top = bounds.top, bottom = bounds.bottom;
+  ctx.save(); ctx.globalAlpha *= opacity;
+  for (let ty = top; ty <= bottom; ty++) {
+    const rowStart = ty * MAP_COLS;
+    for (let tx = left; tx <= right; tx++) {
+      const gid = layer.data[rowStart + tx] ?? 0;
+      if (gid !== 0) drawTile(ctx, layer.name, gid, tx * TILE, ty * TILE);
+      else if (layer.name === "floor") {
+        ctx.fillStyle = "#35463a";
+        ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+      }
+    }
+  }
+  ctx.restore();
+}
+function drawObjectLayer(ctx: CanvasRenderingContext2D, layer: Layer, bounds: ReturnType<typeof visibleTileBounds>): void {
+  if (!layer.visible || layer.type !== "objectgroup" || !layer.objects) return;
+  const minX = bounds.left * TILE - 160, maxX = (bounds.right + 1) * TILE + 160;
+  const minY = bounds.top * TILE - 160, maxY = (bounds.bottom + 1) * TILE + 160;
+  for (const obj of layer.objects) {
+    const x = Number(obj.x ?? 0), y = Number(obj.y ?? 0), w = Number(obj.width ?? TILE), h = Number(obj.height ?? TILE);
+    if (x > maxX || x + w < minX || y > maxY || y + h < minY) continue;
+    if (typeof obj.gid === "number") drawTile(ctx, layer.name, obj.gid, x, y - h, w, h);
+    else {
+      ctx.fillStyle = "#3b4037"; ctx.fillRect(x, y - h, w, h);
+    }
+  }
+}
+function drawCity(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = "#253329";
+  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  const bounds = visibleTileBounds();
+  const layers = CLASSIC_MAP.layers as unknown as Layer[];
+  for (const layer of layers) {
+    if (layer.name === "trees") continue;
+    if (layer.type === "tilelayer") drawTileLayer(ctx, layer, bounds);
+    else if (layer.type === "objectgroup") drawObjectLayer(ctx, layer, bounds);
+  }
+}
+function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img: HTMLImageElement, size: number, fallbackColor: string, isDead = false): void {
+  if (isDead) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-.18);
+    ctx.fillStyle = "#141916"; ctx.fillRect(-size * .52, -size * .17, size * 1.05, size * .36);
+    ctx.fillStyle = "#626a61"; ctx.fillRect(-size * .43, -size * .12, size * .84, size * .24);
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = "#07100baa";
+  ctx.beginPath(); ctx.ellipse(x + 2, y + size * .18, size * .43, size * .26, 0, 0, Math.PI * 2); ctx.fill();
+  if (img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, x - size / 2, y - size * .62, size, size * 1.12);
+  } else {
+    ctx.fillStyle = fallbackColor;
+    ctx.beginPath(); ctx.arc(x, y - size * .24, size * .22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(x - size * .24, y - size * .05, size * .48, size * .53);
+    ctx.strokeStyle = "#111913"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - size * .12, y + size * .42); ctx.lineTo(x - size * .2, y + size * .64);
+    ctx.moveTo(x + size * .12, y + size * .42); ctx.lineTo(x + size * .2, y + size * .64); ctx.stroke();
+  }
+}
+function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): void {
+  const frame = state.round.elapsedFrames;
+  for (const zone of state.sterileZones) {
+    ctx.fillStyle = "#70e6b20c"; ctx.strokeStyle = "#78e9b777"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.radius * .72, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const id of Object.keys(state.civilians).sort()) {
+    const c = state.civilians[id];
+    const knowsInfection = c.infected && (c.symptomatic || c.scannedUntil > frame);
+    const baseColor = c.recovered ? "#55bd8f" : knowsInfection ? "#f05d69" : "#75b6dc";
+    if (c.infected && c.symptomatic) {
+      ctx.fillStyle = "#f05b6322"; ctx.beginPath(); ctx.arc(c.x, c.y, 35, 0, Math.PI * 2); ctx.fill();
+    }
+    if (c.dead) drawCharacter(ctx, c.x, c.y, civilianImage, 30, "#676d68", true);
+    else drawCharacter(ctx, c.x, c.y, civilianImage, 31, baseColor);
+    if (knowsInfection) {
+      ctx.strokeStyle = c.symptomatic ? "#ff747e" : "#ffc76b";
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c.x, c.y - 2, 22, 0, Math.PI * 2); ctx.stroke();
+      if (c.symptomatic) {
+        ctx.fillStyle = "#f05d69"; ctx.beginPath(); ctx.arc(c.x + 16, c.y - 20, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (c.scannedUntil > frame) {
+      ctx.strokeStyle = "#8beac1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y - 2, 22, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (c.scannedUntil > frame) {
+      ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#101814"; ctx.fillText(c.id, c.x + 1, c.y - 26 + 1);
+      ctx.fillStyle = knowsInfection ? "#ff9aa2" : "#d9ffec"; ctx.fillText(c.id, c.x, c.y - 26);
+    }
+  }
+  for (const id of Object.keys(state.players).sort()) {
+    const p = state.players[id];
+    const isMe = id === latestPlayer?.id;
+    if (p.infected) {
+      ctx.fillStyle = "#ff5e6a2b"; ctx.beginPath(); ctx.arc(p.x, p.y, 36, 0, Math.PI * 2); ctx.fill();
+    }
+    drawCharacter(ctx, p.x, p.y, isMe ? playerImage : civilianImage, 38, isMe ? "#54d9a0" : "#b3a3e8");
+    ctx.strokeStyle = isMe ? "#d6ffe9" : "#b7a5ef"; ctx.lineWidth = isMe ? 3 : 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y - 2, 23, 0, Math.PI * 2); ctx.stroke();
+    const aim = p.aim / 65535 * Math.PI * 2;
+    ctx.strokeStyle = isMe ? "#effff7b4" : "#dfd4ff77"; ctx.lineWidth = isMe ? 2.2 : 1.4;
+    ctx.beginPath(); ctx.moveTo(p.x + Math.cos(aim) * 18, p.y + Math.sin(aim) * 18); ctx.lineTo(p.x + Math.cos(aim) * 40, p.y + Math.sin(aim) * 40); ctx.stroke();
+    ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillStyle = "#101814"; ctx.fillText(p.name || "Responder", p.x + 1, p.y - 29 + 1);
+    ctx.fillStyle = isMe ? "#edfff5" : "#eee7ff"; ctx.fillText(p.name || "Responder", p.x, p.y - 29);
+    if (isMe && p.maskOn) {
+      ctx.strokeStyle = "#8beac1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 11, 7, .15, Math.PI - .15); ctx.stroke();
+    }
+  }
+  for (const pulse of state.pulses) {
+    const left = Math.max(0, Math.min(1, (pulse.expiresAt - frame) / 34));
+    const color = pulse.kind.includes("infected") || pulse.kind === "death" ? "#ff6876" : pulse.kind === "cure" ? "#74f2b1" : pulse.kind === "clean" ? "#7fe7d0" : pulse.kind === "air" ? "#a5dcff" : pulse.kind === "bat" ? "#ffe09a" : "#f5f2bb";
+    ctx.globalAlpha = .2 + left * .6;
+    ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pulse.x, pulse.y, pulse.radius * (1.12 - left * .12), 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+function drawTreesOverlay(ctx: CanvasRenderingContext2D): void {
+  const treeLayer = (CLASSIC_MAP.layers as unknown as Layer[]).find(layer => layer.name === "trees");
+  if (!treeLayer) return;
+  drawTileLayer(ctx, treeLayer, visibleTileBounds());
+}
+function drawMinimap(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (view.width < 700) return; // keep the SDK touch buttons clear on narrow screens
+  const miniW = view.width < 520 ? 96 : 132;
+  const miniH = miniW * MAP_ROWS / MAP_COLS;
+  const miniX = view.width - miniW - 14;
+  const miniY = view.height - miniH - 65;
+  ctx.save();
+  ctx.fillStyle = "#0b1511ed"; ctx.fillRect(miniX - 5, miniY - 5, miniW + 10, miniH + 10);
+  ctx.strokeStyle = "#c9f4dd44"; ctx.lineWidth = 1; ctx.strokeRect(miniX - 5, miniY - 5, miniW + 10, miniH + 10);
+  const tw = miniW / MAP_COLS, th = miniH / MAP_ROWS;
+  ctx.fillStyle = "#32483a"; ctx.fillRect(miniX, miniY, miniW, miniH);
+  ctx.fillStyle = "#657168";
+  for (let y = 0; y < MAP_ROWS; y++) for (let x = 0; x < MAP_COLS; x++) if (wallAt(x, y)) ctx.fillRect(miniX + x * tw, miniY + y * th, Math.max(.9, tw), Math.max(.9, th));
+  for (const id of Object.keys(state.civilians)) {
+    const c = state.civilians[id]; if (c.dead) continue;
+    ctx.fillStyle = c.infected ? "#ff6976" : c.recovered ? "#65e6ad" : "#b6d8c2";
+    ctx.fillRect(miniX + (c.x / WORLD_WIDTH) * miniW - .6, miniY + (c.y / WORLD_HEIGHT) * miniH - .6, 1.3, 1.3);
+  }
+  for (const id of Object.keys(state.players)) {
+    const p = state.players[id]; ctx.fillStyle = id === latestPlayer?.id ? "#ffffff" : "#c2a8ff";
+    ctx.beginPath(); ctx.arc(miniX + p.x / WORLD_WIDTH * miniW, miniY + p.y / WORLD_HEIGHT * miniH, id === latestPlayer?.id ? 3 : 2, 0, Math.PI * 2); ctx.fill();
+  }
+  if (latestPlayer) {
+    const visibleW = view.width / cameraScale / WORLD_WIDTH * miniW;
+    const visibleH = view.height / cameraScale / WORLD_HEIGHT * miniH;
+    ctx.strokeStyle = "#effff8bb"; ctx.lineWidth = 1;
+    ctx.strokeRect(miniX + cameraX / WORLD_WIDTH * miniW - visibleW / 2, miniY + cameraY / WORLD_HEIGHT * miniH - visibleH / 2, visibleW, visibleH);
+  }
+  ctx.restore();
+}
+function updateHud(state: GameState, me?: Player): void {
+  const round = state.round;
+  setText(playerCount, String(Object.keys(state.players).length));
+  setText(difficultyEl, round.difficulty);
+  setText(infectedCount, String(round.infected));
+  setText(healthyCount, String(round.healthy));
+  setText(recoveredCount, String(round.recovered));
+  setText(deathCount, String(round.deaths));
+  const percent = Math.max(0, Math.min(100, Math.round(round.cureProgress)));
+  setText(curePercent, `${percent}%`);
+  cureBar.style.width = `${percent}%`;
+  if (me) {
+    setText(playerStatus, me.infected ? "INFECTED" : me.maskOn ? "MASKED" : "HEALTHY");
+    playerStatus.classList.toggle("red-text", me.infected);
+    playerStatus.classList.toggle("green-text", !me.infected || me.maskOn);
+    setText(doseCount, String(me.doses));
+    setText(cleanerCount, String(me.cleanerCharges));
+    setText(blowerCount, String(me.blowerCharges));
+    maskStatus.classList.toggle("on", me.maskOn);
+    setText(maskStatus, me.maskOn ? "MASK ON · M" : "MASK OFF · M");
+  }
+  let label = "PREPARING OUTBREAK";
+  let objectiveText = "Prepare your kit. The outbreak begins in 15 seconds.";
+  if (round.phase === "briefing") {
+    const seconds = Math.max(0, Math.ceil((300 - round.elapsedFrames) / 20));
+    label = `OUTBREAK IN ${seconds}s`;
+    objectiveText = `Briefing: ${seconds}s until infection begins. Scan civilians, toggle your mask and choose your response tool.`;
+  } else if (round.phase === "active") {
+    label = "OUTBREAK ACTIVE";
+    objectiveText = round.cureDiscovered ? "The cure is ready." : "Scan civilians, vaccinate confirmed cases, clean contaminated areas and hold R to research a universal cure.";
+  } else if (round.phase === "victory") {
+    label = "OUTBREAK CONTAINED";
+    objectiveText = "The cure was completed or the remaining infected civilians were contained. You saved the city.";
+  } else if (round.phase === "overrun") {
+    label = "CITY OVERRUN";
+    objectiveText = "The infection overtook the city. The original population remains on the map; try again in a new room.";
+  }
+  setText(phaseLabel, label);
+  setText(objective, objectiveText);
+  if (lastUiPhase !== round.phase) {
+    lastUiPhase = round.phase;
+    if (round.phase === "active") showToast(`OUTBREAK ACTIVE · ${round.difficulty}`, round.elapsedFrames + 120);
+    if (round.phase === "victory") showToast("THE CURE IS READY — OUTBREAK CONTAINED", round.elapsedFrames + 100000);
+    if (round.phase === "overrun") showToast("CITY OVERRUN — THE INFECTION SPREAD TOO FAR", round.elapsedFrames + 100000);
+  }
+  if (round.message && round.message !== lastMessageShown && round.messageUntil >= round.elapsedFrames) {
+    lastMessageShown = round.message; lastMessageUntil = round.messageUntil;
+    showToast(round.message, round.messageUntil);
+  }
+  if (lastToastUntil > 0 && round.elapsedFrames > lastToastUntil && round.phase !== "victory" && round.phase !== "overrun") toast.classList.remove("visible");
+}
+
+async function startGame(): Promise<void> {
+  try {
+    const game = await playInWorker({
+      input: () => {
+        if (keys.pressed("1")) selectTool(0);
+        if (keys.pressed("2")) selectTool(1);
+        if (keys.pressed("3")) selectTool(2);
+        if (keys.pressed("4")) selectTool(3);
+        if (keys.pressed("5")) selectTool(4);
+        if (keys.pressed("q")) selectTool((selectedTool + 1) % TOOLS.length);
+        const move = keys.move();
+        if (latestPlayer) {
+          const worldMouseX = (keys.mouse.x - view.width / 2) / cameraScale + cameraX;
+          const worldMouseY = (keys.mouse.y - view.height / 2) / cameraScale + cameraY;
+          mouseWorldX = worldMouseX; mouseWorldY = worldMouseY;
+          const angle = Math.atan2(worldMouseY - latestPlayer.y, worldMouseX - latestPlayer.x);
+          const normalized = ((angle / (Math.PI * 2)) + 1) % 1;
+          return {
+            move: [Math.round(move[0] * 127), Math.round(move[1] * 127)],
+            aim: Math.max(0, Math.min(65535, Math.round(normalized * 65535))),
+            tool: selectedTool,
+            buttons: {
+              fire: keys.mouse.down,
+              cure: keys.pressed("e"),
+              mask: keys.pressed("m"),
+              research: held("r")
+            }
+          };
+        }
+        return {
+          move: [Math.round(move[0] * 127), Math.round(move[1] * 127)], aim: 0, tool: selectedTool,
+          buttons: { fire: keys.mouse.down, cure: keys.pressed("e"), mask: keys.pressed("m"), research: held("r") }
+        };
+      }
+    });
+
+    setText(status, "Connected · WASD to move · scan and contain the outbreak");
+    statusDot.classList.add("live");
+
+    game.onFrame(({ state, self }) => {
+      const current = state as unknown as GameState;
+      const merged = mergeSelf(current, self, "players", game.player) as unknown as GameState;
+      const currentState = merged ?? current;
+      const me = currentState.players?.[game.player];
+      latestPlayer = me ?? null;
+      if (me) {
+        cameraX = me.x;
+        cameraY = me.y;
+        clampCamera();
+      }
+
+      const ctx = view.begin(CLASSIC_MAP.background) as CanvasRenderingContext2D;
+      const width = view.width;
+      const height = view.height;
+      ctx.save();
+      ctx.translate(width / 2 - cameraX * cameraScale, height / 2 - cameraY * cameraScale);
+      ctx.scale(cameraScale, cameraScale);
+      drawCity(ctx);
+      drawWorldEntities(ctx, currentState);
+      // The original map's tree layer sits above units, just like the legacy z-order.
+      drawTreesOverlay(ctx);
+      // Aim line is deliberately faint; it helps on touchscreens without cluttering the city.
+      if (me) {
+        ctx.strokeStyle = "#eafff522"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.lineTo(mouseWorldX, mouseWorldY); ctx.stroke();
+      }
+      ctx.restore();
+      drawMinimap(ctx, currentState);
+      updateHud(currentState, me);
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    setText(status, "Unable to connect to the modd.io room");
+    statusDot.classList.remove("live");
+    connectionError.hidden = false;
+    setText(connectionError, `Pandemic.io could not start its multiplayer simulation.\n\n${message}\n\nCheck that the files are imported as a modd.io SDK project and run the SDK test before publishing.`);
+    console.error("Pandemic.io startup failed", error);
+  }
+}
+
+// The renderer uses the normalized Modu-compatible manifest and exact classic asset references above.
+startGame();

@@ -2,19 +2,60 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arena Multiplayer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#111d1a" />
+    <title>Pandemic.io — Classic Revival</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main id="game">
-      <canvas id="game-canvas" aria-label="Multiplayer arena"></canvas>
-      <section id="hud">
-        <div class="game-title">ARENA <span>MULTIPLAYER</span></div>
-        <div class="help">Move: WASD / Arrow Keys</div>
-        <div id="player-count">Players: 0</div>
+      <canvas id="game-canvas" aria-label="Pandemic.io classic city map"></canvas>
+      <header id="hud-top" class="glass">
+        <div class="brand-mark">P</div>
+        <div class="brand-copy">
+          <div class="brand-title">PANDEMIC<span>.IO</span></div>
+          <div id="phase-label" class="eyebrow">PREPARING OUTBREAK</div>
+        </div>
+        <div class="top-stat"><span>DIFFICULTY</span><b id="difficulty">NORMAL</b></div>
+        <div class="top-stat"><span>PLAYERS</span><b id="player-count">0</b></div>
+      </header>
+
+      <section id="left-panel" class="glass">
+        <div class="panel-heading">OUTBREAK STATUS</div>
+        <div class="metric-row"><span>Infected</span><b id="infected-count" class="red-text">4</b></div>
+        <div class="metric-row"><span>Healthy</span><b id="healthy-count">121</b></div>
+        <div class="metric-row"><span>Recovered</span><b id="recovered-count" class="green-text">0</b></div>
+        <div class="metric-row"><span>Deaths</span><b id="death-count">0</b></div>
+        <div class="metric-row"><span>Player status</span><b id="player-status">HEALTHY</b></div>
+        <div class="separator"></div>
+        <div class="progress-label"><span>CURE RESEARCH</span><b id="cure-percent">0%</b></div>
+        <div class="progress-track"><div id="cure-bar" class="progress-fill"></div></div>
+        <div id="objective" class="objective">Prepare your tools. The outbreak begins in 15 seconds.</div>
       </section>
-      <div id="status">Connecting to room…</div>
+
+      <section id="right-panel" class="glass">
+        <div class="panel-heading">RESPONSE KIT</div>
+        <div class="tools-grid">
+          <button class="tool selected" data-tool="0"><span class="tool-number">1</span><span class="tool-icon">⌕</span><span class="tool-name">Scanner</span></button>
+          <button class="tool" data-tool="1"><span class="tool-number">2</span><span class="tool-icon">✚</span><span class="tool-name">Vaccine</span></button>
+          <button class="tool" data-tool="2"><span class="tool-number">3</span><span class="tool-icon">◉</span><span class="tool-name">Cleaner</span></button>
+          <button class="tool" data-tool="3"><span class="tool-number">4</span><span class="tool-icon">≋</span><span class="tool-name">Blower</span></button>
+          <button class="tool" data-tool="4"><span class="tool-number">5</span><span class="tool-icon">╱</span><span class="tool-name">Bat</span></button>
+        </div>
+        <div class="separator"></div>
+        <div class="metric-row"><span>Vaccine doses</span><b id="dose-count">12</b></div>
+        <div class="metric-row"><span>Cleaner charges</span><b id="cleaner-count">6</b></div>
+        <div class="metric-row"><span>Blower charges</span><b id="blower-count">8</b></div>
+        <div class="status-chips"><span id="mask-status" class="chip">MASK OFF · M</span><span class="chip">RESEARCH · R</span></div>
+      </section>
+
+      <footer id="bottom-bar" class="glass">
+        <div id="status-dot"></div><div id="status">Connecting to Pandemic.io room…</div>
+        <div class="footer-spacer"></div>
+        <div class="controls-line"><kbd>W A S D</kbd><span>Move</span><kbd>Mouse</kbd><span>Aim / use tool</span><kbd>E</kbd><span>Quick cure</span><kbd>R</kbd><span>Research</span></div>
+      </footer>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="connection-error" hidden></div>
     </main>
     <script type="module" src="./main.js"></script>
   </body>
