@@ -28,8 +28,8 @@ const MAP_ROWS = CLASSIC_MAP.height;
 const WORLD_WIDTH = MAP_COLS * TILE;
 const WORLD_HEIGHT = MAP_ROWS * TILE;
 const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Baseball Bat"];
-const PLAYER_SKIN_URL = "../assets/classic/media/player.png";
-const CIVILIAN_SKIN_URL = "../assets/classic/media/civilian.png";
+const PLAYER_SKIN_URL = "../pandemic-original-assets/assets/classic/media/player.png";
+const CIVILIAN_SKIN_URL = "../pandemic-original-assets/assets/classic/media/civilian.png";
 const TILESET_DATA = CLASSIC_MAP.tilesets[0];
 
 function requiredElement<T extends Element>(selector: string): T {
@@ -73,7 +73,7 @@ function loadImage(url: string): HTMLImageElement {
   if (url) img.src = url;
   return img;
 }
-const tilesImage = loadImage("../assets/classic/media/tilesheet.png");
+const tilesImage = loadImage("../pandemic-original-assets/assets/classic/media/tilesheet.png");
 const playerImage = loadImage(PLAYER_SKIN_URL);
 const civilianImage = loadImage(CIVILIAN_SKIN_URL);
 
