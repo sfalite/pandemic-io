@@ -1,0 +1,1 @@
+`pandemic-io-original.json` is the unchanged classic modd.io export supplied for this restoration. Its embedded map, script definitions, entity types, variables, item catalog and legacy asset URLs are retained as the source of truth for future migration.
