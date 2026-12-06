@@ -1,0 +1,66 @@
+import { CLASSIC_REFERENCE } from "./classic-reference.js";
+import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
+
+/**
+ * Explicit migration status for the original JSON's modd.io/Taro script trees.
+ * These are status records, not an interpreter for the legacy script DSL.
+ * Ported entries point to behaviour implemented in the current native sim.ts.
+ */
+const NATIVE_PORTS: Record<string, { status: "ported" | "partially-ported"; implementation: string }> = {
+  playerJoins: { status: "ported", implementation: "defineSim.join" },
+  playerLeaves: { status: "ported", implementation: "defineSim.leave" },
+  initialize: { status: "ported", implementation: "defineSim.init" },
+  "6N8MViQVRT": { status: "partially-ported", implementation: "defineSim.step: phase, timers, counters" },
+  "pkpfwxzVIi": { status: "partially-ported", implementation: "defineSim.step: movement and symptoms" },
+  "jnmXfjvoSW": { status: "ported", implementation: "native infection-spread loop" },
+  "b0U09BDVgD": { status: "ported", implementation: "briefing-to-active phase transition" },
+  "pCgbaOX7FE": { status: "ported", implementation: "difficulty selection in init" },
+  "XYcBYWzX6R": { status: "ported", implementation: "createClassicDebris" },
+  "rxKbY93AHI": { status: "partially-ported", implementation: "new-room initialization; per-entity respawn not ported" },
+};
+
+const NATIVE_PORTS_BY_NAME: Record<string, { status: "ported" | "partially-ported"; implementation: string }> = {
+  "spawn civilians": { status: "partially-ported", implementation: "civilian spawn loop in init" },
+};
+
+export const CLASSIC_SCRIPT_REGISTRY = CLASSIC_REFERENCE.scripts.map((script) => {
+  const native = NATIVE_PORTS[script.id] ?? NATIVE_PORTS_BY_NAME[script.name];
+  return {
+    id: script.id,
+    name: script.name,
+    triggers: [...script.triggers],
+    status: native?.status ?? "not-ported",
+    implementation: native?.implementation ?? null,
+  };
+});
+
+export const CLASSIC_SCRIPT_MIGRATION_SUMMARY = {
+  originalScriptDefinitionCount: CLASSIC_REFERENCE.scriptCount,
+  nativePortCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "ported").length,
+  partiallyPortedCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "partially-ported").length,
+  legacyDslInterpreter: false,
+  note: "Legacy JSON script trees are preserved. Only mapped gameplay behaviour is reimplemented in sim.ts.",
+};
+
+export const CLASSIC_PHYSICS_METADATA = {
+  propTypes: Object.fromEntries(
+    Object.entries(CLASSIC_ENTITY_DATA.entities).map(([key, entity]) => [
+      key,
+      {
+        dimensions: entity.dimensions,
+        collisionSize: entity.collisionSize,
+        physics: entity.physics,
+      },
+    ]),
+  ),
+  debrisBody: {
+    dimensionsSource: "original Tiled debris object layer",
+    originalBodyType: "dynamic",
+    density: 1,
+    friction: 0.01,
+    restitution: 0.01,
+    linearDamping: 5,
+    angularDamping: 8,
+    solver: "deterministic-fixed-tick-2d",
+  },
+} as const;

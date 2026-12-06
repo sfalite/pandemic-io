@@ -1,5 +1,6 @@
 import { CLASSIC_MAP } from "./classic-map.js";
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
+import { CLASSIC_PHYSICS_METADATA, CLASSIC_SCRIPT_MIGRATION_SUMMARY, CLASSIC_SCRIPT_REGISTRY } from "./classic-script-registry.js";
 
 /**
  * Modu Engine's published GameMigrator consumes this legacy-data shape and
@@ -23,7 +24,7 @@ export interface ModuCompatibleGameData {
     playerTypes: Record<string, unknown>;
     propTypes: Record<string, unknown>;
   };
-  scripts: Record<string, { name: string; triggers: string[]; actions: unknown[] }>;
+  scripts: Record<string, { name: string; triggers: string[]; actions: unknown[]; migrationStatus?: string; nativeImplementation?: string | null }>;
   variables: Record<string, { value: unknown; type: string }>;
   abilities: Record<string, unknown>;
   attributes: Record<string, unknown>;
@@ -110,9 +111,16 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
   const variables = Object.fromEntries(Object.entries(CLASSIC_REFERENCE.variables).map(([key, value]) => [key, {
     value: value.default, type: value.dataType
   }]));
-  const scripts = Object.fromEntries(CLASSIC_REFERENCE.scripts.map(script => [script.id, {
-    name: script.name, triggers: [...script.triggers], actions: []
-  }]));
+  const scripts = Object.fromEntries(CLASSIC_REFERENCE.scripts.map(script => {
+    const migration = CLASSIC_SCRIPT_REGISTRY.find(entry => entry.id === script.id);
+    return [script.id, {
+      name: script.name,
+      triggers: [...script.triggers],
+      actions: [],
+      migrationStatus: migration?.status ?? "not-ported",
+      nativeImplementation: migration?.implementation ?? null,
+    }];
+  }));
   const imageAssets = Object.entries(CLASSIC_REFERENCE.sprites).map(([key, url]) => ({ key, url }));
   const soundAssets = CLASSIC_REFERENCE.sounds.map((sound, index) => ({ key: `${sound.key ?? "sound"}_${index}`, url: sound.url ?? "" }));
   const mapAsLegacy = {
@@ -129,7 +137,7 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
     version: "2.0",
     settings: { frameRate: 20, maxPlayers: 32, mapBackgroundColor: CLASSIC_MAP.background, camera: { projectionMode: "orthogonal", zoom: 700 } },
     map: mapAsLegacy,
-    entities: { unitTypes, itemTypes, projectileTypes, playerTypes: {}, propTypes: {} },
+    entities: { unitTypes, itemTypes, projectileTypes, playerTypes: {}, propTypes: CLASSIC_PHYSICS_METADATA.propTypes },
     scripts, variables, abilities: {}, attributes: {},
     assets: {
       images: imageAssets,
@@ -141,3 +149,7 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
 
 export const MODU_RUNTIME_MANIFEST = buildRuntimeManifest();
 export const MODU_ORIGINAL_SCRIPT_COUNT = CLASSIC_REFERENCE.scriptCount;
+
+export const MODU_CLASSIC_SCRIPT_REGISTRY = CLASSIC_SCRIPT_REGISTRY;
+export const MODU_CLASSIC_SCRIPT_MIGRATION_SUMMARY = CLASSIC_SCRIPT_MIGRATION_SUMMARY;
+export const MODU_CLASSIC_PHYSICS_METADATA = CLASSIC_PHYSICS_METADATA;

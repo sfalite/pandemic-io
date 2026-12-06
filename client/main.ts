@@ -2,6 +2,7 @@ import { playInWorker, canvas2d, controls, mergeSelf } from "@moddio/client/brow
 import { CLASSIC_MAP } from "./classic-map.js";
 import { WALL_ROWS } from "./collision-grid.js";
 import { CLASSIC_MEDIA } from "./classic-media.js";
+import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
 
 type Player = {
   id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
@@ -13,13 +14,14 @@ type Civilian = {
   symptomatic: boolean; symptom: string; scannedUntil: number; illnessTicks: number;
 };
 type Pulse = { id: number; kind: string; x: number; y: number; radius: number; expiresAt: number };
+type Debris = { id: string; gid: number; x: number; y: number; vx: number; vy: number; width: number; height: number; rotation: number; angularVelocity: number; density: number; friction: number; restitution: number; linearDamping: number; angularDamping: number };
 type SterileZone = { id: number; x: number; y: number; radius: number; expiresAt: number };
 type Round = {
   phase: "briefing" | "active" | "victory" | "overrun"; difficulty: string; infectionRate: number; lethality: number;
   elapsedFrames: number; cureProgress: number; cureDiscovered: boolean; infected: number; healthy: number;
   recovered: number; deaths: number; playerInfections: number; message: string; messageUntil: number;
 };
-type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
+type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; debris: Debris[]; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
 type Layer = { name: string; type: string; visible?: boolean; opacity?: number; data?: readonly number[]; objects?: Array<Record<string, number | string | boolean>>; width?: number; height?: number };
 
 const TILE = CLASSIC_MAP.tileWidth;
@@ -338,18 +340,32 @@ function drawObjectLayer(ctx: CanvasRenderingContext2D, layer: Layer, bounds: Re
     }
   }
 }
-function drawCity(ctx: CanvasRenderingContext2D): void {
+function drawDynamicDebris(ctx: CanvasRenderingContext2D, debris: Debris[]): void {
+  for (const body of debris) {
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.rotate(body.rotation * Math.PI / 180);
+    drawTile(ctx, "debris", body.gid, -body.width / 2, -body.height / 2, body.width, body.height);
+    ctx.restore();
+  }
+}
+
+function drawCity(ctx: CanvasRenderingContext2D, debris?: Debris[]): void {
   ctx.fillStyle = "#253329";
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   const bounds = visibleTileBounds();
   const layers = CLASSIC_MAP.layers as unknown as Layer[];
   for (const layer of layers) {
     if (layer.name === "trees") continue;
+    if (layer.name === "debris" && debris && debris.length > 0) {
+      drawDynamicDebris(ctx, debris);
+      continue;
+    }
     if (layer.type === "tilelayer") drawTileLayer(ctx, layer, bounds);
     else if (layer.type === "objectgroup") drawObjectLayer(ctx, layer, bounds);
   }
 }
-function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img: HTMLImageElement, size: number, fallbackColor: string, isDead = false): void {
+function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img: HTMLImageElement, size: number, fallbackColor: string, isDead = false, spriteWidth = size, spriteHeight = size * 1.12): void {
   if (isDead) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(-.18);
     ctx.fillStyle = "#141916"; ctx.fillRect(-size * .52, -size * .17, size * 1.05, size * .36);
@@ -359,7 +375,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img:
   ctx.fillStyle = "#07100baa";
   ctx.beginPath(); ctx.ellipse(x + 2, y + size * .18, size * .43, size * .26, 0, 0, Math.PI * 2); ctx.fill();
   if (img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, x - size / 2, y - size * .62, size, size * 1.12);
+    ctx.drawImage(img, x - spriteWidth / 2, y - spriteHeight * 0.62, spriteWidth, spriteHeight);
   } else {
     ctx.fillStyle = fallbackColor;
     ctx.beginPath(); ctx.arc(x, y - size * .24, size * .22, 0, Math.PI * 2); ctx.fill();
@@ -384,7 +400,7 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
       ctx.fillStyle = "#f05b6322"; ctx.beginPath(); ctx.arc(c.x, c.y, 35, 0, Math.PI * 2); ctx.fill();
     }
     if (c.dead) drawCharacter(ctx, c.x, c.y, civilianImage, 30, "#676d68", true);
-    else drawCharacter(ctx, c.x, c.y, civilianImage, 31, baseColor);
+    else drawCharacter(ctx, c.x, c.y, civilianImage, 31, baseColor, false, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.width, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.height);
     if (knowsInfection) {
       ctx.strokeStyle = c.symptomatic ? "#ff747e" : "#ffc76b";
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c.x, c.y - 2, 22, 0, Math.PI * 2); ctx.stroke();
@@ -406,7 +422,7 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
     if (p.infected) {
       ctx.fillStyle = "#ff5e6a2b"; ctx.beginPath(); ctx.arc(p.x, p.y, 36, 0, Math.PI * 2); ctx.fill();
     }
-    drawCharacter(ctx, p.x, p.y, isMe ? playerImage : civilianImage, 38, isMe ? "#54d9a0" : "#b3a3e8");
+    drawCharacter(ctx, p.x, p.y, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height);
     ctx.strokeStyle = isMe ? "#d6ffe9" : "#b7a5ef"; ctx.lineWidth = isMe ? 3 : 1.5;
     ctx.beginPath(); ctx.arc(p.x, p.y - 2, 23, 0, Math.PI * 2); ctx.stroke();
     const aim = p.aim / 65535 * Math.PI * 2;
@@ -521,6 +537,7 @@ function isUsableGameState(value: unknown): value is GameState {
   const round = state.round as Partial<Round> | undefined;
   if (!state.players || typeof state.players !== "object" ||
       !state.civilians || typeof state.civilians !== "object" ||
+      !Array.isArray(state.debris) ||
       !Array.isArray(state.pulses) || !Array.isArray(state.sterileZones) ||
       !round || typeof round !== "object") return false;
   return (round.phase === "briefing" || round.phase === "active" || round.phase === "victory" || round.phase === "overrun") &&
@@ -616,7 +633,7 @@ async function startGame(): Promise<void> {
       ctx.save();
       ctx.translate(width / 2 - cameraX * cameraScale, height / 2 - cameraY * cameraScale);
       ctx.scale(cameraScale, cameraScale);
-      drawCity(ctx);
+      drawCity(ctx, currentState.debris);
       drawWorldEntities(ctx, currentState);
       // The original map's tree layer sits above units, just like the legacy z-order.
       drawTreesOverlay(ctx);
