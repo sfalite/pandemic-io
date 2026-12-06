@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "moddio dev",
     "test": "moddio test",
-    "play": "moddio play --players 2 --seconds 20",
-    "verify:package": "node tests/verify-package.mjs"
+    "play": "moddio play --players 2 --seconds 20"
   },
   "devDependencies": {
     "moddio": "latest",

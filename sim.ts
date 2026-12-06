@@ -22,7 +22,7 @@ const TOOL_SCAN = 0;
 const TOOL_VACCINE = 1;
 const TOOL_CLEANER = 2;
 const TOOL_BLOWER = 3;
-const TOOL_CARE_BEACON = 4;
+const TOOL_BAT = 4;
 
 const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
   [1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071],
@@ -208,13 +208,18 @@ function cureCivilian(state: PandemicState, c: CivilianState, player: PlayerStat
 }
 
 function useSelectedTool(state: PandemicState, player: PlayerState, frame: number): void {
-  if (player.tool === TOOL_CARE_BEACON) {
-    const x = player.x;
-    const y = player.y;
-    state.sterileZones.push({ id: state.nextEffectId++, x, y, radius: 125, expiresAt: frame + 240 });
-    if (state.sterileZones.length > 8) state.sterileZones.shift();
-    addPulse(state, "care", x, y, 125, frame, 28);
-    setMessage(state, "Care beacon deployed — spread reduced nearby", frame, 75);
+  if (player.tool === TOOL_BAT) {
+    const target = nearestCivilian(state, player, 92);
+    if (target) {
+      const dx = target.x - player.x;
+      const dy = target.y - player.y;
+      const len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      target.pushX = (dx / len) * 7;
+      target.pushY = (dy / len) * 7;
+      target.pushUntil = frame + 16;
+      addPulse(state, "bat", target.x, target.y, 50, frame, 16);
+      setMessage(state, "Baseball Bat: target pushed back", frame, 55);
+    }
     return;
   }
 
@@ -338,7 +343,7 @@ export default defineSim({
         id, x: pos.x, y: pos.y,
         infected, dead: false, recovered: false, immuneUntil: 0,
         illnessTicks: 0, symptomatic: false,
-        symptom: ["cough", "sneeze", "vomit", "fever", "fatigue"][ctx.int(5)],
+        symptom: ["cough", "sneeze", "fever", "fatigue"][ctx.int(4)],
         scannedUntil: 0,
         moveX: dir[0], moveY: dir[1], nextMoveFrame: 30 + ctx.int(70),
         pushX: 0, pushY: 0, pushUntil: 0
@@ -466,7 +471,7 @@ export default defineSim({
       }
       if (p.fire && frame >= p.nextFireFrame && state.round.phase === "active") {
         useSelectedTool(state, p, frame);
-        p.nextFireFrame = frame + (p.tool === TOOL_SCAN ? 12 : p.tool === TOOL_CARE_BEACON ? 18 : 25);
+        p.nextFireFrame = frame + (p.tool === TOOL_SCAN ? 12 : p.tool === TOOL_BAT ? 18 : 25);
       }
     }
 
@@ -555,7 +560,7 @@ export default defineSim({
             target.infected = true;
             target.symptomatic = false;
             target.illnessTicks = 0;
-            target.symptom = ["cough", "sneeze", "vomit", "fever", "fatigue"][ctx.int(5)];
+            target.symptom = ["cough", "sneeze", "fever", "fatigue"][ctx.int(4)];
             setMessage(state, `New infection detected near ${target.id}`, frame, 45);
           }
         }
