@@ -1,0 +1,177 @@
+{
+  "title": "Pandemic.io original media downloader",
+  "readme": "Open tools/download-original-assets.html in Edge/Chrome. The page downloads these source files and creates pandemic-original-assets.zip. Any unavailable source is reported in assets/classic/original-assets-report.json.",
+  "count": 34,
+  "assets": [
+    {
+      "path": "assets/classic/media/tilesheet.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png",
+      "label": "Original map tilesheet"
+    },
+    {
+      "path": "assets/classic/media/player.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png",
+      "label": "Player sprite"
+    },
+    {
+      "path": "assets/classic/media/civilian.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588201026472_Human Man Person.png",
+      "label": "Civilian sprite"
+    },
+    {
+      "path": "assets/classic/media/ghost.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png",
+      "label": "Ghost sprite"
+    },
+    {
+      "path": "assets/classic/media/wall.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png",
+      "label": "Wall prop"
+    },
+    {
+      "path": "assets/classic/media/bouncy-wall.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png",
+      "label": "Bouncy wall prop"
+    },
+    {
+      "path": "assets/classic/media/bed.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593722553942_1.png",
+      "label": "Bed prop"
+    },
+    {
+      "path": "assets/classic/media/small-box.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593646496078_1.png",
+      "label": "Small box prop"
+    },
+    {
+      "path": "assets/classic/media/green-bed.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png",
+      "label": "Green bed prop"
+    },
+    {
+      "path": "assets/classic/media/research-cure.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1732678339713_potion3.png",
+      "label": "Cure research icon"
+    },
+    {
+      "path": "assets/classic/media/pill.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588274229831_Red Pill.png",
+      "label": "Pill icon"
+    },
+    {
+      "path": "assets/classic/media/scanner.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588724901651_Flashlight.png",
+      "label": "Scanner icon"
+    },
+    {
+      "path": "assets/classic/media/covid-mask.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1620269567581_New_Piskel-1.png_(5).png",
+      "label": "Mask icon"
+    },
+    {
+      "path": "assets/classic/media/vaccine.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1589827135807_leaf.png",
+      "label": "Vaccine icon"
+    },
+    {
+      "path": "assets/classic/media/cleaner.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1589828378177_leaf.png",
+      "label": "Cleaner icon"
+    },
+    {
+      "path": "assets/classic/media/virus.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774315714996_virus.png",
+      "label": "Virus sprite"
+    },
+    {
+      "path": "assets/classic/media/vomit.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774227399309_vomit_(1).png",
+      "label": "Vomit symptom sprite"
+    },
+    {
+      "path": "assets/classic/media/diarrhea.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774227302020_diarreia_(1).png",
+      "label": "Diarrhea symptom sprite"
+    },
+    {
+      "path": "assets/classic/media/cleaner-bubble.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1695076458368_bubble_less_HD.png",
+      "label": "Cleaner effect sprite"
+    },
+    {
+      "path": "assets/classic/media/scanner-circle.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588821980714_Green_Laser_Circle.png",
+      "label": "Scanner effect sprite"
+    },
+    {
+      "path": "assets/classic/media/logo.png",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774228383157_logo.08e05f95.png",
+      "label": "Game logo"
+    },
+    {
+      "path": "assets/classic/media/cover.png",
+      "sourceUrl": "https://cache.modd.io/1501275562940_two houses cover.png",
+      "label": "Game cover"
+    },
+    {
+      "path": "assets/classic/media/tilesets/tilesheet-complete.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/tilesheet.png",
+      "label": "Shared environment tilesheet"
+    },
+    {
+      "path": "assets/classic/media/tilesets/2x1.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/2x1.png",
+      "label": "2x1 tileset"
+    },
+    {
+      "path": "assets/classic/media/tilesets/2x3.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/2x3.png",
+      "label": "2x3 tileset"
+    },
+    {
+      "path": "assets/classic/media/tilesets/3x1.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/3x1.png",
+      "label": "3x1 tileset"
+    },
+    {
+      "path": "assets/classic/media/tilesets/3x4.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/3x4.png",
+      "label": "3x4 tileset"
+    },
+    {
+      "path": "assets/classic/media/tilesets/shop.png",
+      "sourceUrl": "https://cache.modd.io/two_houses-0.18/spritesheet/shop.png",
+      "label": "Shop tileset"
+    },
+    {
+      "path": "assets/classic/media/pandemic-ambient-loop.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3",
+      "label": "Original background music"
+    },
+    {
+      "path": "assets/classic/media/cough.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3",
+      "label": "Cough sound"
+    },
+    {
+      "path": "assets/classic/media/scream.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773616299597_man_scream1.mp3",
+      "label": "Scream sound"
+    },
+    {
+      "path": "assets/classic/media/poo.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1770943873056_wet-fart_1.mp3",
+      "label": "Poo symptom sound"
+    },
+    {
+      "path": "assets/classic/media/sneeze.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3",
+      "label": "Sneeze sound"
+    },
+    {
+      "path": "assets/classic/media/vomit.mp3",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3",
+      "label": "Vomit sound"
+    }
+  ]
+}

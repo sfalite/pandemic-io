@@ -1,3 +1,5 @@
-`pandemic-io-original.json` is the unchanged classic modd.io export supplied for this restoration. It retains the embedded map, script definitions, entity types, variables, item catalog and legacy asset URLs.
+# Classic source and runtime media
 
-`media-manifest.json` lists every external URL in the original JSON, each unique URL and every JSON path that refers to it. The client loads the selected original media directly in the browser; no Node.js installation or asset-download script is needed on the user's PC.
+`pandemic-io-original.json` is the preserved source export. `media-manifest.json` keeps the original asset URLs as archival metadata and maps the assets used by the current client to local paths.
+
+The game client must not load media from `cache.modd.io`/other hosts: the modd.io Content Security Policy permits same-origin media, not arbitrary external asset hosts. The local tile atlas, player/civilian sprites, ambient WAV loop, and WAV effects in `media/` are rebuilt fallback assets, not exact copies of the remote originals.
