@@ -1,0 +1,261 @@
+import { CLASSIC_DEBRIS_DATA } from "./classic-debris-data.js";
+
+export interface ClassicDebrisBody {
+  id: string;
+  gid: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  rotation: number;
+  angularVelocity: number;
+  density: number;
+  friction: number;
+  restitution: number;
+  linearDamping: number;
+  angularDamping: number;
+}
+
+export interface ClassicVec2 {
+  x: number;
+  y: number;
+}
+
+const MAX_LINEAR_SPEED = 12;
+const MAX_ANGULAR_SPEED = 7;
+const PENETRATION_SLOP = 0.35;
+const PI_OVER_180 = Math.PI / 180;
+
+export function createClassicDebris(): ClassicDebrisBody[] {
+  return CLASSIC_DEBRIS_DATA.map((seed) => ({
+    id: `debris-${seed.id}`,
+    gid: seed.gid,
+    // The original client draws tile objects at (x, y - height), so the
+    // corresponding body centre is (x + width/2, y - height/2).
+    x: seed.x + seed.width / 2,
+    y: seed.y - seed.height / 2,
+    vx: 0,
+    vy: 0,
+    width: seed.width,
+    height: seed.height,
+    rotation: seed.rotation,
+    angularVelocity: 0,
+    density: 1,
+    friction: 0.01,
+    restitution: 0.01,
+    linearDamping: 5,
+    angularDamping: 8,
+  }));
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function bodyAxes(body: ClassicDebrisBody): { cos: number; sin: number } {
+  const angle = body.rotation * PI_OVER_180;
+  return { cos: Math.cos(angle), sin: Math.sin(angle) };
+}
+
+function wallOverlap(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  wallRows: readonly string[],
+  tileSize: number,
+  mapCols: number,
+  mapRows: number,
+  rotationDegrees = 0,
+): boolean {
+  const angle = rotationDegrees * PI_OVER_180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  const halfWidth = cos * width / 2 + sin * height / 2;
+  const halfHeight = sin * width / 2 + cos * height / 2;
+  const minX = Math.floor((x - halfWidth + 0.01) / tileSize);
+  const maxX = Math.floor((x + halfWidth - 0.01) / tileSize);
+  const minY = Math.floor((y - halfHeight + 0.01) / tileSize);
+  const maxY = Math.floor((y + halfHeight - 0.01) / tileSize);
+  for (let ty = minY; ty <= maxY; ty++) {
+    for (let tx = minX; tx <= maxX; tx++) {
+      if (tx < 0 || ty < 0 || tx >= mapCols || ty >= mapRows) return true;
+      if (wallRows[ty]?.charAt(tx) === "1") return true;
+    }
+  }
+  return false;
+}
+
+function collideDebrisPairs(bodies: ClassicDebrisBody[]): void {
+  const ordered = [...bodies].sort((a, b) => a.id.localeCompare(b.id));
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i];
+    for (let j = i + 1; j < ordered.length; j++) {
+      const b = ordered[j];
+      const aAngle = a.rotation * PI_OVER_180;
+      const bAngle = b.rotation * PI_OVER_180;
+      const aCos = Math.abs(Math.cos(aAngle)), aSin = Math.abs(Math.sin(aAngle));
+      const bCos = Math.abs(Math.cos(bAngle)), bSin = Math.abs(Math.sin(bAngle));
+      const aHalfX = aCos * a.width / 2 + aSin * a.height / 2;
+      const aHalfY = aSin * a.width / 2 + aCos * a.height / 2;
+      const bHalfX = bCos * b.width / 2 + bSin * b.height / 2;
+      const bHalfY = bSin * b.width / 2 + bCos * b.height / 2;
+      const overlapX = aHalfX + bHalfX - Math.abs(a.x - b.x);
+      const overlapY = aHalfY + bHalfY - Math.abs(a.y - b.y);
+      if (overlapX <= 0 || overlapY <= 0) continue;
+      const e = clamp(Math.min(a.restitution, b.restitution), 0, 1);
+      if (overlapX < overlapY) {
+        const normal = a.x <= b.x ? -1 : 1;
+        const correction = overlapX / 2 + PENETRATION_SLOP;
+        a.x += normal * correction;
+        b.x -= normal * correction;
+        const av = a.vx;
+        const bv = b.vx;
+        const relative = av - bv;
+        a.vx -= (1 + e) * relative * 0.5;
+        b.vx += (1 + e) * relative * 0.5;
+      } else {
+        const normal = a.y <= b.y ? -1 : 1;
+        const correction = overlapY / 2 + PENETRATION_SLOP;
+        a.y += normal * correction;
+        b.y -= normal * correction;
+        const av = a.vy;
+        const bv = b.vy;
+        const relative = av - bv;
+        a.vy -= (1 + e) * relative * 0.5;
+        b.vy += (1 + e) * relative * 0.5;
+      }
+    }
+  }
+}
+
+/**
+ * Deterministic lightweight 2D body solver for the original 44 Tiled debris.
+ * The modd.io simulation remains authoritative. This does not start a second
+ * physics/network runtime; it reproduces the useful body behaviour in fixed ticks.
+ */
+export function stepClassicDebris(
+  bodies: ClassicDebrisBody[],
+  wallRows: readonly string[],
+  tileSize: number,
+  mapCols: number,
+  mapRows: number,
+): void {
+  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+    const linearDamping = 1 / (1 + Math.max(0, body.linearDamping) / 20);
+    const angularDamping = 1 / (1 + Math.max(0, body.angularDamping) / 20);
+    body.vx *= linearDamping;
+    body.vy *= linearDamping;
+    body.angularVelocity *= angularDamping;
+    if (Math.abs(body.vx) < 0.015) body.vx = 0;
+    if (Math.abs(body.vy) < 0.015) body.vy = 0;
+    if (Math.abs(body.angularVelocity) < 0.02) body.angularVelocity = 0;
+
+    body.vx = clamp(body.vx, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+    body.vy = clamp(body.vy, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+    body.angularVelocity = clamp(body.angularVelocity, -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED);
+
+    const nextX = body.x + body.vx;
+    if (wallOverlap(nextX, body.y, body.width, body.height, wallRows, tileSize, mapCols, mapRows, body.rotation)) {
+      body.vx = -body.vx * clamp(Math.max(body.restitution, 0.08), 0, 0.8);
+    } else {
+      body.x = nextX;
+    }
+
+    const nextY = body.y + body.vy;
+    if (wallOverlap(body.x, nextY, body.width, body.height, wallRows, tileSize, mapCols, mapRows, body.rotation)) {
+      body.vy = -body.vy * clamp(Math.max(body.restitution, 0.08), 0, 0.8);
+    } else {
+      body.y = nextY;
+    }
+
+    body.rotation += body.angularVelocity;
+    if (body.rotation > 360 || body.rotation < -360) body.rotation %= 360;
+  }
+
+  collideDebrisPairs(bodies);
+
+  // A final wall guard prevents a prop-prop separation from pushing a body into a tile.
+  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (wallOverlap(body.x, body.y, body.width, body.height, wallRows, tileSize, mapCols, mapRows, body.rotation)) {
+      body.vx = 0;
+      body.vy = 0;
+    }
+  }
+}
+
+/** Resolve a player/civilian circle against debris and impart a push on contact. */
+export function resolveCircleAgainstDebris(
+  previousX: number,
+  previousY: number,
+  nextX: number,
+  nextY: number,
+  radius: number,
+  bodies: ClassicDebrisBody[],
+): ClassicVec2 {
+  let x = nextX;
+  let y = nextY;
+  const moveX = nextX - previousX;
+  const moveY = nextY - previousY;
+
+  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+    const { cos, sin } = bodyAxes(body);
+    const dx = x - body.x;
+    const dy = y - body.y;
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+    const halfW = body.width / 2;
+    const halfH = body.height / 2;
+    let closestX = clamp(localX, -halfW, halfW);
+    let closestY = clamp(localY, -halfH, halfH);
+    let nxLocal = localX - closestX;
+    let nyLocal = localY - closestY;
+    let distance = Math.hypot(nxLocal, nyLocal);
+
+    if (distance >= radius) continue;
+    if (distance < 0.0001) {
+      const penX = halfW - Math.abs(localX);
+      const penY = halfH - Math.abs(localY);
+      if (penX < penY) {
+        nxLocal = localX >= 0 ? 1 : -1;
+        nyLocal = 0;
+        closestX = nxLocal * halfW;
+        closestY = localY;
+      } else {
+        nxLocal = 0;
+        nyLocal = localY >= 0 ? 1 : -1;
+        closestX = localX;
+        closestY = nyLocal * halfH;
+      }
+      distance = 0;
+    } else {
+      nxLocal /= distance;
+      nyLocal /= distance;
+    }
+
+    const nx = nxLocal * cos - nyLocal * sin;
+    const ny = nxLocal * sin + nyLocal * cos;
+    const contactX = body.x + closestX * cos - closestY * sin;
+    const contactY = body.y + closestX * sin + closestY * cos;
+    const penetration = radius - distance;
+    x = contactX + nx * (radius + PENETRATION_SLOP);
+    y = contactY + ny * (radius + PENETRATION_SLOP);
+
+    const towardDot = moveX * nx + moveY * ny;
+    if (towardDot < 0) {
+      // The body receives the actor's movement component toward the obstacle.
+      const impulseX = nx * towardDot * 0.72;
+      const impulseY = ny * towardDot * 0.72;
+      body.vx += impulseX / Math.max(0.5, body.density);
+      body.vy += impulseY / Math.max(0.5, body.density);
+      const rx = contactX - body.x;
+      const ry = contactY - body.y;
+      body.angularVelocity += clamp((rx * impulseY - ry * impulseX) * 0.025, -2, 2);
+      body.vx = clamp(body.vx, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+      body.vy = clamp(body.vy, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+    }
+  }
+  return { x, y };
+}
