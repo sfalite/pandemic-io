@@ -1,12 +1,12 @@
 {
-  "name": "arena-multiplayer",
+  "name": "pandemic-io-classic-revival",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "moddio dev",
     "test": "moddio test",
-    "play": "moddio play --players 2 --seconds 10"
+    "play": "moddio play --players 2 --seconds 20"
   },
   "devDependencies": {
     "moddio": "latest",

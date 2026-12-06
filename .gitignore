@@ -1,6 +1,8 @@
 node_modules/
-.moddio/
+.modio/
+.modio*/
+.modio-cache/
 dist/
-.env
-.env.*
-!.env.example
+coverage/
+*.log
+.DS_Store
