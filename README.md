@@ -11,7 +11,7 @@ A revival build of the classic **Pandemic.io** based on the original JSON backup
 - Five response tools inspired by the original item catalog: Scanner, Vaccine, Cleaner, Blower, and Baseball Bat.
 - Map-aware movement, synced players and civilians, a minimap on wider screens, and SDK touch controls.
 - A Modu-compatible data bridge (`client/modu-engine-bridge.ts`) that maps the classic JSON-style structures to the Modu Engine v2.0 data model while letting modd.io's simulation remain authoritative.
-- Background music from the original export with a music toggle, plus proximity-triggered cough/sneeze/death cues using original sound URLs.
+- A music toggle and proximity-triggered audio cues using local, self-hosted WAV files.
 - A complete URL manifest (`assets/classic/media-manifest.json`) covering original audio, tilesheets, sprites and other linked media.
 
 The old game data is preserved unchanged at `assets/classic/pandemic-io-original.json`; the runtime rebuild focuses on the central infection/containment loop instead of pretending every old Taro action block can run unchanged in the new SDK.
@@ -31,13 +31,13 @@ The old game data is preserved unchanged at `assets/classic/pandemic-io-original
 
 The game is playable with touch controls supplied by `@moddio/client/browser` as well.
 
-## Assets and running without Node.js on your PC
+## Original assets without Node.js
 
-You do **not** need Node.js just to import this project or use the original-media references. The browser loads the classic public music, sound, sprite and tilesheet URLs directly. Click **MUSIC OFF** in the game's header to enable or disable the background track; browsers require this click before starting music.
+The game archive contains local fallback images/audio so it can load without requesting cross-site media. To replace those fallbacks with the original public assets referenced by the classic JSON, open `tools/download-original-assets.html` in Edge or Chrome and click **Download original assets ZIP**. This runs entirely in your browser; Node.js and external JavaScript libraries are not required.
 
-The full list of asset URLs and their original JSON locations is in `assets/classic/media-manifest.json`. No local media-download command is included or required.
+When `pandemic-original-assets.zip` finishes downloading, extract it into the root of this `pandemic-io-revival` folder and allow the files to merge/overwrite. It includes the original map atlas, character/prop/medical/illness artwork, shared map tilesets, background music, and symptom sounds. The helper records any source that could not be fetched in `assets/classic/original-assets-report.json`.
 
-Node.js is only needed if you choose to run the modd.io SDK locally with `npm run dev`, `npm run test`, or `npm run play`. If you import the files through your GitHub/modd.io workflow, you can skip those local commands and test the game on the platform.
+Only local same-origin paths are used by the game at runtime, so the modd.io CSP does not need to allow `cache.modd.io` or another external host. Node.js is only needed if you choose to run the SDK locally with `npm run dev`, `npm run test`, or `npm run play`; you can instead import the project and test on modd.io.
 
 ## Importing manually
 
@@ -51,6 +51,13 @@ No files were committed to your GitHub repository as part of this work.
 ## Compatibility notes
 
 - `sim.ts` uses `@moddio/sim` and is the only multiplayer authority. The renderer never changes synced gameplay state.
-- The classic music, sound, tile and sprite assets are referenced by their public HTTPS URLs as recorded in the original JSON. If the platform blocks a host or a source asset is removed, its original media may not play or render; tiles and characters have procedural fallbacks.
+- The supplied classic JSON and URL manifest are preserved for reference. The runtime never requests those external URLs; use the browser-only asset helper to package available original files locally.
 - The migration bridge preserves the legacy structure and exposes a Modu-shaped manifest for assets/entity metadata. The classic script action trees are archived intact, but all 54 old Taro scripts are **not** automatically executable by the new SDK. The infection and cure loop is implemented directly in the deterministic sim.
 - This project has not been published and has not changed the GitHub repository automatically.
+
+
+## CSP and startup-state fixes
+
+- All image/audio resources used by the client point to local same-origin files. No `cache.modd.io` or other external media URL is assigned to an `Image` or `Audio` object.
+- `game.onFrame` validates the synchronized state before reading `players`, `civilians`, `round`, or calling `mergeSelf`, so initial null/partial frames show a connection message instead of throwing on every frame.
+- The bundled PNG/WAV files are fallbacks until you run the browser-only helper. The resulting asset ZIP preserves the original downloaded file bytes for sources that return successfully.
