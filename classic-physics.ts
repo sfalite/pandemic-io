@@ -54,6 +54,13 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+function compareBodyIds(a: ClassicDebrisBody, b: ClassicDebrisBody): number {
+  // Use code-unit ordering: localeCompare is not available in modd.io's sim realm.
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
+}
+
 function bodyAxes(body: ClassicDebrisBody): { cos: number; sin: number } {
   const angle = body.rotation * PI_OVER_180;
   return { cos: Math.cos(angle), sin: Math.sin(angle) };
@@ -89,7 +96,7 @@ function wallOverlap(
 }
 
 function collideDebrisPairs(bodies: ClassicDebrisBody[]): void {
-  const ordered = [...bodies].sort((a, b) => a.id.localeCompare(b.id));
+  const ordered = [...bodies].sort(compareBodyIds);
   for (let i = 0; i < ordered.length; i++) {
     const a = ordered[i];
     for (let j = i + 1; j < ordered.length; j++) {
@@ -143,7 +150,7 @@ export function stepClassicDebris(
   mapCols: number,
   mapRows: number,
 ): void {
-  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const body of [...bodies].sort(compareBodyIds)) {
     const linearDamping = 1 / (1 + Math.max(0, body.linearDamping) / 20);
     const angularDamping = 1 / (1 + Math.max(0, body.angularDamping) / 20);
     body.vx *= linearDamping;
@@ -178,7 +185,7 @@ export function stepClassicDebris(
   collideDebrisPairs(bodies);
 
   // A final wall guard prevents a prop-prop separation from pushing a body into a tile.
-  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const body of [...bodies].sort(compareBodyIds)) {
     if (wallOverlap(body.x, body.y, body.width, body.height, wallRows, tileSize, mapCols, mapRows, body.rotation)) {
       body.vx = 0;
       body.vy = 0;
@@ -200,7 +207,7 @@ export function resolveCircleAgainstDebris(
   const moveX = nextX - previousX;
   const moveY = nextY - previousY;
 
-  for (const body of [...bodies].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const body of [...bodies].sort(compareBodyIds)) {
     const { cos, sin } = bodyAxes(body);
     const dx = x - body.x;
     const dy = y - body.y;
@@ -239,7 +246,6 @@ export function resolveCircleAgainstDebris(
     const ny = nxLocal * sin + nyLocal * cos;
     const contactX = body.x + closestX * cos - closestY * sin;
     const contactY = body.y + closestX * sin + closestY * cos;
-    const penetration = radius - distance;
     x = contactX + nx * (radius + PENETRATION_SLOP);
     y = contactY + ny * (radius + PENETRATION_SLOP);
 
