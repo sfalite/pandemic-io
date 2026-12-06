@@ -3,7 +3,6 @@ import { CLASSIC_MAP } from "./classic-map.js";
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
 import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 import { WALL_ROWS } from "./collision-grid.js";
-import { CLASSIC_MEDIA } from "./classic-media.js";
 
 type Player = {
   id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
@@ -61,7 +60,6 @@ const blowerCount = requiredElement<HTMLSpanElement>("#blower-count");
 const maskStatus = requiredElement<HTMLSpanElement>("#mask-status");
 const toast = requiredElement<HTMLDivElement>("#toast");
 const connectionError = requiredElement<HTMLDivElement>("#connection-error");
-const musicToggle = requiredElement<HTMLButtonElement>("#music-toggle");
 
 const view = canvas2d(canvas);
 const keys = controls(canvas, { buttons: [
@@ -77,92 +75,6 @@ function loadImage(url: string): HTMLImageElement {
 const tilesImage = loadImage(TILESET?.url || TILESET_DATA.image);
 const playerImage = loadImage(PLAYER_SKIN_URL);
 const civilianImage = loadImage(CIVILIAN_SKIN_URL);
-
-// Original music and sound effects are streamed directly from their URLs in the classic JSON.
-// Music starts only after a click because browsers generally block autoplay with sound.
-const backgroundMusic = new Audio(CLASSIC_MEDIA.music.background);
-backgroundMusic.loop = true;
-backgroundMusic.volume = 0.32;
-backgroundMusic.preload = "none";
-let musicEnabled = false;
-let audioUnlocked = false;
-const soundPools = new Map<keyof typeof CLASSIC_MEDIA.sounds, HTMLAudioElement[]>();
-const lastCivilianAudioState = new Map<string, string>();
-let lastObservedPhase = "";
-let lastSymptomSoundAt = 0;
-let lastDeathSoundAt = 0;
-
-function unlockAudio(): void { audioUnlocked = true; }
-canvas.addEventListener("pointerdown", unlockAudio, { once: true });
-window.addEventListener("keydown", unlockAudio, { once: true });
-musicToggle.addEventListener("click", async () => {
-  unlockAudio();
-  if (musicEnabled) {
-    backgroundMusic.pause();
-    backgroundMusic.currentTime = 0;
-    musicEnabled = false;
-    musicToggle.textContent = "♫ MUSIC OFF";
-    musicToggle.setAttribute("aria-pressed", "false");
-    return;
-  }
-  try {
-    await backgroundMusic.play();
-    musicEnabled = true;
-    musicToggle.textContent = "♫ MUSIC ON";
-    musicToggle.setAttribute("aria-pressed", "true");
-  } catch {
-    musicEnabled = false;
-    musicToggle.textContent = "♫ TRY AGAIN";
-    musicToggle.setAttribute("aria-pressed", "false");
-  }
-});
-
-function playClassicSound(key: keyof typeof CLASSIC_MEDIA.sounds): void {
-  if (!audioUnlocked) return;
-  const source = CLASSIC_MEDIA.sounds[key];
-  if (!source) return;
-  let pool = soundPools.get(key);
-  if (!pool) {
-    pool = [];
-    soundPools.set(key, pool);
-  }
-  let audio = pool.find(item => item.paused || item.ended);
-  if (!audio && pool.length < 3) {
-    audio = new Audio(source);
-    audio.preload = "none";
-    audio.volume = 0.58;
-    pool.push(audio);
-  }
-  if (!audio) return;
-  audio.currentTime = 0;
-  void audio.play().catch(() => { /* The browser may still block audio until another user gesture. */ });
-}
-
-function updateClassicAudioEvents(state: GameState, localPlayer?: Player): void {
-  if (lastObservedPhase === "briefing" && state.round.phase === "active") playClassicSound("explosion");
-  lastObservedPhase = state.round.phase;
-  if (!localPlayer) return;
-  const now = performance.now();
-  for (const id of Object.keys(state.civilians).sort()) {
-    const civilian = state.civilians[id];
-    const current = civilian.dead ? "dead" : civilian.infected && civilian.symptomatic
-      ? `symptomatic:${civilian.symptom}` : civilian.infected ? "infected" : civilian.recovered ? "recovered" : "healthy";
-    const previous = lastCivilianAudioState.get(id);
-    lastCivilianAudioState.set(id, current);
-    if (!previous || previous === current) continue;
-    const nearby = Math.hypot(civilian.x - localPlayer.x, civilian.y - localPlayer.y) <= 520;
-    if (!nearby) continue;
-    if (current === "dead" && previous !== "dead" && now - lastDeathSoundAt > 1600) {
-      lastDeathSoundAt = now;
-      playClassicSound("scream");
-    } else if (current.startsWith("symptomatic:") && !previous.startsWith("symptomatic:") && now - lastSymptomSoundAt > 2200) {
-      lastSymptomSoundAt = now;
-      const symptom = civilian.symptom.toLowerCase();
-      if (symptom === "sneeze") playClassicSound("sneeze");
-      else playClassicSound("cough");
-    }
-  }
-}
 
 let latestPlayer: Player | null = null;
 let cameraX = WORLD_WIDTH / 2;
@@ -537,7 +449,6 @@ async function startGame(): Promise<void> {
       const currentState = merged ?? current;
       const me = currentState.players?.[game.player];
       latestPlayer = me ?? null;
-      updateClassicAudioEvents(currentState, me);
       if (me) {
         cameraX = me.x;
         cameraY = me.y;
