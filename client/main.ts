@@ -1,7 +1,5 @@
 import { playInWorker, canvas2d, controls, mergeSelf } from "@moddio/client/browser";
 import { CLASSIC_MAP } from "./classic-map.js";
-import { CLASSIC_REFERENCE } from "./classic-reference.js";
-import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 import { WALL_ROWS } from "./collision-grid.js";
 import { CLASSIC_MEDIA } from "./classic-media.js";
 
@@ -30,9 +28,8 @@ const MAP_ROWS = CLASSIC_MAP.height;
 const WORLD_WIDTH = MAP_COLS * TILE;
 const WORLD_HEIGHT = MAP_ROWS * TILE;
 const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Baseball Bat"];
-const PLAYER_SKIN_URL = CLASSIC_REFERENCE.sprites.player;
-const CIVILIAN_SKIN_URL = CLASSIC_REFERENCE.sprites.civilian;
-const TILESET = MODU_RUNTIME_MANIFEST.assets.tilesets[0];
+const PLAYER_SKIN_URL = "../assets/classic/media/player.png";
+const CIVILIAN_SKIN_URL = "../assets/classic/media/civilian.png";
 const TILESET_DATA = CLASSIC_MAP.tilesets[0];
 
 function requiredElement<T extends Element>(selector: string): T {
@@ -71,14 +68,17 @@ const keys = controls(canvas, { buttons: [
 
 function loadImage(url: string): HTMLImageElement {
   const img = new Image();
+  img.decoding = "async";
+  img.onerror = () => { /* drawTile/drawCharacter provide canvas fallbacks if a local asset is missing. */ };
   if (url) img.src = url;
   return img;
 }
-const tilesImage = loadImage(TILESET?.url || TILESET_DATA.image);
+const tilesImage = loadImage("../assets/classic/media/tilesheet.png");
 const playerImage = loadImage(PLAYER_SKIN_URL);
 const civilianImage = loadImage(CIVILIAN_SKIN_URL);
 
-// Original music and sound effects are streamed directly from their URLs in the classic JSON.
+// Local, same-origin audio files avoid the modd.io Content Security Policy blocking external media.
+// The online original URLs remain in the archived manifest only; these bundled WAV files are local substitutes.
 // Music starts only after a click because browsers generally block autoplay with sound.
 const backgroundMusic = new Audio(CLASSIC_MEDIA.music.background);
 backgroundMusic.loop = true;
@@ -111,9 +111,19 @@ musicToggle.addEventListener("click", async () => {
     musicToggle.textContent = "♫ MUSIC ON";
     musicToggle.setAttribute("aria-pressed", "true");
   } catch {
-    musicEnabled = false;
-    musicToggle.textContent = "♫ TRY AGAIN";
-    musicToggle.setAttribute("aria-pressed", "false");
+    // If the original MP3 has not been fetched yet, fall back to the bundled local loop.
+    try {
+      backgroundMusic.src = CLASSIC_MEDIA.music.fallback;
+      backgroundMusic.load();
+      await backgroundMusic.play();
+      musicEnabled = true;
+      musicToggle.textContent = "♫ MUSIC ON";
+      musicToggle.setAttribute("aria-pressed", "true");
+    } catch {
+      musicEnabled = false;
+      musicToggle.textContent = "♫ TRY AGAIN";
+      musicToggle.setAttribute("aria-pressed", "false");
+    }
   }
 });
 
@@ -131,6 +141,17 @@ function playClassicSound(key: keyof typeof CLASSIC_MEDIA.sounds): void {
     audio = new Audio(source);
     audio.preload = "none";
     audio.volume = 0.58;
+    audio.addEventListener("error", () => {
+      if (audio && audio.dataset.fallbackApplied !== "true") {
+        const fallback = CLASSIC_MEDIA.fallbacks[key];
+        if (fallback && fallback !== audio.src) {
+          audio.dataset.fallbackApplied = "true";
+          audio.src = fallback;
+          audio.load();
+          if (audioUnlocked) void audio.play().catch(() => {});
+        }
+      }
+    });
     pool.push(audio);
   }
   if (!audio) return;
@@ -159,6 +180,8 @@ function updateClassicAudioEvents(state: GameState, localPlayer?: Player): void 
       lastSymptomSoundAt = now;
       const symptom = civilian.symptom.toLowerCase();
       if (symptom === "sneeze") playClassicSound("sneeze");
+      else if (symptom === "vomit") playClassicSound("vomit");
+      else if (symptom === "diarrhea" || symptom === "diarreia") playClassicSound("poo");
       else playClassicSound("cough");
     }
   }
@@ -492,6 +515,25 @@ function updateHud(state: GameState, me?: Player): void {
   if (lastToastUntil > 0 && round.elapsedFrames > lastToastUntil && round.phase !== "victory" && round.phase !== "overrun") toast.classList.remove("visible");
 }
 
+function isUsableGameState(value: unknown): value is GameState {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<GameState>;
+  const round = state.round as Partial<Round> | undefined;
+  if (!state.players || typeof state.players !== "object" ||
+      !state.civilians || typeof state.civilians !== "object" ||
+      !Array.isArray(state.pulses) || !Array.isArray(state.sterileZones) ||
+      !round || typeof round !== "object") return false;
+  return (round.phase === "briefing" || round.phase === "active" || round.phase === "victory" || round.phase === "overrun") &&
+    typeof round.difficulty === "string" &&
+    typeof round.infectionRate === "number" && typeof round.lethality === "number" &&
+    typeof round.elapsedFrames === "number" && typeof round.cureProgress === "number" &&
+    typeof round.cureDiscovered === "boolean" &&
+    typeof round.infected === "number" && typeof round.healthy === "number" &&
+    typeof round.recovered === "number" && typeof round.deaths === "number" &&
+    typeof round.playerInfections === "number" && typeof round.message === "string" &&
+    typeof round.messageUntil === "number";
+}
+
 async function startGame(): Promise<void> {
   try {
     const game = await playInWorker({
@@ -532,10 +574,34 @@ async function startGame(): Promise<void> {
     statusDot.classList.add("live");
 
     game.onFrame(({ state, self }) => {
-      const current = state as unknown as GameState;
-      const merged = mergeSelf(current, self, "players", game.player) as unknown as GameState;
-      const currentState = merged ?? current;
-      const me = currentState.players?.[game.player];
+      // The SDK can emit an empty/null render state while the worker is joining the room.
+      // Validate it before calling mergeSelf or reading players/round, otherwise the same
+      // transient frame throws repeatedly and the game's security check reports many errors.
+      const current = state as unknown;
+      if (!isUsableGameState(current)) {
+        latestPlayer = null;
+        statusDot.classList.remove("live");
+        const waitCtx = view.begin(CLASSIC_MAP.background) as CanvasRenderingContext2D;
+        waitCtx.fillStyle = "#e7f3e9";
+        waitCtx.font = "600 14px system-ui, sans-serif";
+        waitCtx.textAlign = "center";
+        waitCtx.fillText("Connecting to Pandemic.io simulation…", view.width / 2, view.height / 2);
+        setText(status, "Waiting for the first synchronized game state…");
+        return;
+      }
+      statusDot.classList.add("live");
+      setText(status, "Connected · WASD to move · scan and contain the outbreak");
+      let currentState: GameState = current;
+      if (self) {
+        try {
+          const merged = mergeSelf(current, self, "players", game.player) as unknown;
+          if (isUsableGameState(merged)) currentState = merged;
+        } catch (error) {
+          // A null/partial prediction snapshot should not stop the confirmed room state rendering.
+          console.debug("Skipping incomplete self-prediction snapshot", error);
+        }
+      }
+      const me = currentState.players[game.player];
       latestPlayer = me ?? null;
       updateClassicAudioEvents(currentState, me);
       if (me) {
@@ -573,5 +639,5 @@ async function startGame(): Promise<void> {
   }
 }
 
-// The renderer uses the normalized Modu-compatible manifest and exact classic asset references above.
+// The renderer uses the preserved classic map data and local same-origin media bundled with the game.
 startGame();
