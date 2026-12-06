@@ -1,5 +1,6 @@
 import { CLASSIC_MAP } from "./classic-map.js";
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
+import { CLASSIC_MEDIA } from "./classic-media.js";
 
 /**
  * Modu Engine's published GameMigrator consumes this legacy-data shape and
@@ -114,7 +115,10 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
     name: script.name, triggers: [...script.triggers], actions: []
   }]));
   const imageAssets = Object.entries(CLASSIC_REFERENCE.sprites).map(([key, url]) => ({ key, url }));
-  const soundAssets = CLASSIC_REFERENCE.sounds.map((sound, index) => ({ key: `${sound.key ?? "sound"}_${index}`, url: sound.url ?? "" }));
+  const soundAssets = [
+    { key: "background-music", url: CLASSIC_MEDIA.music.sourceUrl },
+    ...Object.entries(CLASSIC_MEDIA.sounds).map(([key, sound]) => ({ key, url: sound.sourceUrl }))
+  ];
   const mapAsLegacy = {
     width: CLASSIC_MAP.width, height: CLASSIC_MAP.height,
     tilewidth: CLASSIC_MAP.tileWidth, tileheight: CLASSIC_MAP.tileHeight,

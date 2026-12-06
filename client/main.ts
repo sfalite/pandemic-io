@@ -3,6 +3,8 @@ import { CLASSIC_MAP } from "./classic-map.js";
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
 import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 import { WALL_ROWS } from "./collision-grid.js";
+import { CLASSIC_MEDIA } from "./classic-media.js";
+import { createClassicAudio } from "./classic-audio.js";
 
 type Player = {
   id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
@@ -28,7 +30,7 @@ const MAP_COLS = CLASSIC_MAP.width;
 const MAP_ROWS = CLASSIC_MAP.height;
 const WORLD_WIDTH = MAP_COLS * TILE;
 const WORLD_HEIGHT = MAP_ROWS * TILE;
-const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Baseball Bat"];
+const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Care Beacon"];
 const PLAYER_SKIN_URL = CLASSIC_REFERENCE.sprites.player;
 const CIVILIAN_SKIN_URL = CLASSIC_REFERENCE.sprites.civilian;
 const TILESET = MODU_RUNTIME_MANIFEST.assets.tilesets[0];
@@ -60,6 +62,15 @@ const blowerCount = requiredElement<HTMLSpanElement>("#blower-count");
 const maskStatus = requiredElement<HTMLSpanElement>("#mask-status");
 const toast = requiredElement<HTMLDivElement>("#toast");
 const connectionError = requiredElement<HTMLDivElement>("#connection-error");
+const audioToggle = requiredElement<HTMLButtonElement>("#audio-toggle");
+const classicAudio = createClassicAudio();
+const lastSymptomSound = new Map<string, string>();
+
+audioToggle.addEventListener("click", () => {
+  const enabled = classicAudio.setEnabled(!classicAudio.enabled);
+  audioToggle.textContent = enabled ? "♫ ORIGINAL AUDIO: ON" : "♫ ORIGINAL AUDIO: OFF";
+  audioToggle.setAttribute("aria-pressed", String(enabled));
+});
 
 const view = canvas2d(canvas);
 const keys = controls(canvas, { buttons: [
@@ -67,14 +78,23 @@ const keys = controls(canvas, { buttons: [
   { key: "m", label: "Mask" }, { key: "r", label: "Research" }
 ] });
 
-function loadImage(url: string): HTMLImageElement {
+function loadImage(sources: string[]): HTMLImageElement {
   const img = new Image();
-  if (url) img.src = url;
+  img.crossOrigin = "anonymous";
+  let sourceIndex = 0;
+  const useNextSource = () => {
+    if (sourceIndex >= sources.length) { img.onerror = null; return; }
+    const source = sources[sourceIndex++];
+    if (!source) { useNextSource(); return; }
+    img.src = source;
+  };
+  img.onerror = useNextSource;
+  useNextSource();
   return img;
 }
-const tilesImage = loadImage(TILESET?.url || TILESET_DATA.image);
-const playerImage = loadImage(PLAYER_SKIN_URL);
-const civilianImage = loadImage(CIVILIAN_SKIN_URL);
+const tilesImage = loadImage([CLASSIC_MEDIA.mapTilesheet.localPath, CLASSIC_MEDIA.mapTilesheet.sourceUrl, TILESET?.url || TILESET_DATA.image]);
+const playerImage = loadImage([CLASSIC_MEDIA.sprites.player.localPath, PLAYER_SKIN_URL]);
+const civilianImage = loadImage([CLASSIC_MEDIA.sprites.civilian.localPath, CIVILIAN_SKIN_URL]);
 
 let latestPlayer: Player | null = null;
 let cameraX = WORLD_WIDTH / 2;
@@ -310,7 +330,7 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
   }
   for (const pulse of state.pulses) {
     const left = Math.max(0, Math.min(1, (pulse.expiresAt - frame) / 34));
-    const color = pulse.kind.includes("infected") || pulse.kind === "death" ? "#ff6876" : pulse.kind === "cure" ? "#74f2b1" : pulse.kind === "clean" ? "#7fe7d0" : pulse.kind === "air" ? "#a5dcff" : pulse.kind === "bat" ? "#ffe09a" : "#f5f2bb";
+    const color = pulse.kind.includes("infected") || pulse.kind === "death" ? "#ff6876" : pulse.kind === "cure" ? "#74f2b1" : pulse.kind === "clean" ? "#7fe7d0" : pulse.kind === "air" ? "#a5dcff" : pulse.kind === "care" ? "#a2f4c7" : "#f5f2bb";
     ctx.globalAlpha = .2 + left * .6;
     ctx.strokeStyle = color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(pulse.x, pulse.y, pulse.radius * (1.12 - left * .12), 0, Math.PI * 2); ctx.stroke();
@@ -447,6 +467,13 @@ async function startGame(): Promise<void> {
       const current = state as unknown as GameState;
       const merged = mergeSelf(current, self, "players", game.player) as unknown as GameState;
       const currentState = merged ?? current;
+      for (const id of Object.keys(currentState.civilians ?? {}).sort()) {
+        const civilian = currentState.civilians[id];
+        const signature = civilian.infected && civilian.symptomatic && !civilian.dead ? civilian.symptom : "";
+        const previous = lastSymptomSound.get(id) ?? "";
+        if (signature && signature !== previous) classicAudio.playSymptom(signature);
+        if (signature !== previous) lastSymptomSound.set(id, signature);
+      }
       const me = currentState.players?.[game.player];
       latestPlayer = me ?? null;
       if (me) {
