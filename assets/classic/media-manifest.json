@@ -1,152 +1,417 @@
 {
   "title": "Pandemic.io",
-  "gameSlug": "pandemic-io",
-  "sourceBackup": "reference/pandemic-io-original.json",
-  "notes": "Asset URLs and metadata extracted from the user-supplied classic JSON. The download script only packages the map, character/prop art, background music, and non-combat symptom cues.",
-  "map": {
-    "width": 61,
-    "height": 57,
-    "tileWidth": 64,
-    "tileHeight": 64,
-    "tileset": {
-      "name": "tilesheet_complete",
-      "firstgid": 1,
-      "tilewidth": 64,
-      "tileheight": 64,
-      "tilecount": 540,
-      "columns": 27,
-      "imagewidth": 1728,
-      "imageheight": 1280,
-      "image": "https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png"
-    },
-    "layers": [
-      {
-        "id": 1,
-        "name": "floor",
-        "type": "tilelayer",
-        "visible": true,
-        "nonZeroTiles": 3398
-      },
-      {
-        "id": 3,
-        "name": "floor2",
-        "type": "tilelayer",
-        "visible": true,
-        "nonZeroTiles": 0
-      },
-      {
-        "id": 4,
-        "name": "debris",
-        "type": "objectgroup",
-        "visible": true,
-        "objectCount": 44
-      },
-      {
-        "id": 2,
-        "name": "walls",
-        "type": "tilelayer",
-        "visible": true,
-        "nonZeroTiles": 703
-      },
-      {
-        "id": 5,
-        "name": "trees",
-        "type": "tilelayer",
-        "visible": true,
-        "nonZeroTiles": 193
-      }
-    ]
-  },
-  "music": [
+  "source": "assets/classic/pandemic-io-original.json",
+  "note": "Extracted source URLs from the original classic JSON. The client loads selected resources directly from their public URLs; this project does not need a local Node.js downloader.",
+  "referenceCount": 84,
+  "uniqueUrlCount": 54,
+  "assets": [
     {
-      "id": "background-music",
-      "sourceName": "background music",
-      "sourceUrl": "https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3",
-      "localPath": "assets/classic/media/background-music.mp3",
-      "volume": 1.0,
-      "loop": true
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1770943873056_wet-fart_1.mp3",
+      "references": [
+        "$.data.sound.JdZYVnIGpf.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3",
+      "references": [
+        "$.data.sound.ztSihObKrJ.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3",
+      "references": [
+        "$.data.music.snTiY9t6CG.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1773616299597_man_scream1.mp3",
+      "references": [
+        "$.data.sound.oYJKIU7BJS.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3",
+      "references": [
+        "$.data.sound.Sqe9vffbey.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3",
+      "references": [
+        "$.data.sound.e1MYgrnxkg.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://cache.modd.io/asset/sound/1774274121285_roblox-explosion-sound.mp3",
+      "references": [
+        "$.data.sound.6v4iIBoVZ3.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/asset/sound/1517554516253_man_cough.mp3",
+      "references": [
+        "$.data.unitTypes.homie.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.e4lOxYfOVw.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.FXqW7gMMlh.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.cZkliMrtkp.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.nSlfuOYpRj.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.4Jb9mSFEnw.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.ifytvLoTQe.sound.KK9JlU1UQy.file",
+        "$.data.unitTypes.AUM129zLyl.sound.KK9JlU1UQy.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/asset/sound/1517556903046_man_scream1.mp3",
+      "references": [
+        "$.data.unitTypes.homie.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.e4lOxYfOVw.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.FXqW7gMMlh.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.cZkliMrtkp.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.nSlfuOYpRj.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.4Jb9mSFEnw.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.ifytvLoTQe.sound.fEhDyJ8knx.file",
+        "$.data.unitTypes.AUM129zLyl.sound.fEhDyJ8knx.file"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512752415166_fire_shotgun.mp3",
+      "references": [
+        "$.data.images[0].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755562800_fire_empty.mp3",
+      "references": [
+        "$.data.images[1].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755594697_fire_minigun.mp3",
+      "references": [
+        "$.data.images[2].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755610131_fire_pistol.mp3",
+      "references": [
+        "$.data.images[3].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755622475_fire_rifle.mp3",
+      "references": [
+        "$.data.images[4].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755644317_man_cough.mp3",
+      "references": [
+        "$.data.images[5].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755666761_man_scream1.mp3",
+      "references": [
+        "$.data.images[6].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512755675893_man_scream2.mp3",
+      "references": [
+        "$.data.images[7].url"
+      ]
+    },
+    {
+      "kind": "audio",
+      "url": "https://modd.s3.amazonaws.com/sprites/1512756015200_reload.mp3",
+      "references": [
+        "$.data.images[8].url"
+      ]
+    },
+    {
+      "kind": "image",
+      "url": "https://cache.modd.io/1501275562940_two houses cover.png",
+      "references": [
+        "$.data.settings.images.cover"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://modd.io",
+      "references": [
+        "$.data.scripts.onETmYuDMU.actions[0].then[1].actions[0].then[0].actions[0].string"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588128116092_baseball bat.png",
+      "references": [
+        "$.data.itemTypes.1aJcEOh1Xt.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588201026472_Human Man Person.png",
+      "references": [
+        "$.data.projectileTypes.y0xbiJ8f3u.cellSheet.url",
+        "$.data.unitTypes.e4lOxYfOVw.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588274229831_Red Pill.png",
+      "references": [
+        "$.data.itemTypes.hqhHoHAkTn.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png",
+      "references": [
+        "$.data.itemTypes.dO4muyuGcu.cellSheet.url",
+        "$.data.unitTypes.cZkliMrtkp.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png",
+      "references": [
+        "$.data.projectileTypes.6aZIWUXhkN.cellSheet.url",
+        "$.data.unitTypes.homie.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588724901651_Flashlight.png",
+      "references": [
+        "$.data.itemTypes.iJm8sRMkSY.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1588821980714_Green_Laser_Circle.png",
+      "references": [
+        "$.data.projectileTypes.0svf3HMF6i.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1589555031985_pill.png",
+      "references": [
+        "$.data.itemTypes.hqhHoHAkTn.inventoryImage"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1589827135807_leaf.png",
+      "references": [
+        "$.data.itemTypes.y4RwREj8MW.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1589827169858_leaf.png",
+      "references": [
+        "$.data.itemTypes.y4RwREj8MW.inventoryImage"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1589828378177_leaf.png",
+      "references": [
+        "$.data.itemTypes.gixcyDuaMJ.cellSheet.url",
+        "$.data.itemTypes.4c74RGX3Wa.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1593646496078_1.png",
+      "references": [
+        "$.data.unitTypes.ifytvLoTQe.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1593722553942_1.png",
+      "references": [
+        "$.data.unitTypes.4Jb9mSFEnw.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1594326948666_1.png",
+      "references": [
+        "$.data.itemTypes.iJm8sRMkSY.defaultProjectile.cellSheet.url",
+        "$.data.itemTypes.gixcyDuaMJ.defaultProjectile.cellSheet.url",
+        "$.data.itemTypes.4c74RGX3Wa.defaultProjectile.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1594326998539_1.png",
+      "references": [
+        "$.data.itemTypes.iJm8sRMkSY.defaultProjectile.inventoryImage",
+        "$.data.itemTypes.gixcyDuaMJ.defaultProjectile.inventoryImage",
+        "$.data.itemTypes.4c74RGX3Wa.defaultProjectile.inventoryImage"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png",
+      "references": [
+        "$.data.unitTypes.AUM129zLyl.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1620269567581_New_Piskel-1.png_(5).png",
+      "references": [
+        "$.data.itemTypes.daVGU6mqHc.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1695076458368_bubble_less_HD.png",
+      "references": [
+        "$.data.projectileTypes.p0KgcXgJei.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1732678339713_potion3.png",
+      "references": [
+        "$.data.itemTypes.ebDeoOS4sM.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png",
+      "references": [
+        "$.data.unitTypes.FXqW7gMMlh.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png",
+      "references": [
+        "$.data.itemTypes.pOWmsmGksd.cellSheet.url",
+        "$.data.unitTypes.nSlfuOYpRj.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774227302020_diarreia_(1).png",
+      "references": [
+        "$.data.projectileTypes.LgA7oLNXWp.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774227399309_vomit_(1).png",
+      "references": [
+        "$.data.projectileTypes.Z7Hiq1Q796.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774227630081_bloodredpuddle.png",
+      "references": [
+        "$.data.projectileTypes.2f4fFBSm1v.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774228383157_logo.08e05f95.png",
+      "references": [
+        "$.data.settings.images.logo"
+      ]
+    },
+    {
+      "kind": "sprite",
+      "url": "https://cache.modd.io/asset/spriteImage/1774315714996_virus.png",
+      "references": [
+        "$.data.projectileTypes.H3GFQK9mOA.cellSheet.url"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png",
+      "references": [
+        "$.data.map.tilesets[0].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/2x1.png",
+      "references": [
+        "$.data.tilesets[1].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/2x3.png",
+      "references": [
+        "$.data.tilesets[2].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/3x1.png",
+      "references": [
+        "$.data.tilesets[3].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/3x4.png",
+      "references": [
+        "$.data.tilesets[4].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/spritesheet/shop.png",
+      "references": [
+        "$.data.tilesets[5].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://cache.modd.io/two_houses-0.18/tilesheet.png",
+      "references": [
+        "$.data.tilesets[0].image"
+      ]
+    },
+    {
+      "kind": "tilesheet",
+      "url": "https://s3-us-west-1.amazonaws.com/modd/halloween-0.18/spritesheet/man.png",
+      "references": [
+        "$.data.unitTypes.homie.skin",
+        "$.data.unitTypes.e4lOxYfOVw.skin",
+        "$.data.unitTypes.FXqW7gMMlh.skin",
+        "$.data.unitTypes.cZkliMrtkp.skin",
+        "$.data.unitTypes.nSlfuOYpRj.skin",
+        "$.data.unitTypes.4Jb9mSFEnw.skin",
+        "$.data.unitTypes.ifytvLoTQe.skin",
+        "$.data.unitTypes.AUM129zLyl.skin"
+      ]
     }
-  ],
-  "sounds": [
-    {
-      "id": "cough",
-      "sourceName": "cough1",
-      "sourceUrl": "https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3",
-      "localPath": "assets/classic/media/cough.mp3",
-      "volume": 1.0
-    },
-    {
-      "id": "sneeze",
-      "sourceName": "sneeze1",
-      "sourceUrl": "https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3",
-      "localPath": "assets/classic/media/sneeze.mp3",
-      "volume": 1.0
-    },
-    {
-      "id": "vomit",
-      "sourceName": "vomit1",
-      "sourceUrl": "https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3",
-      "localPath": "assets/classic/media/vomit.mp3",
-      "volume": 1.0
-    }
-  ],
-  "sprites": [
-    {
-      "id": "player",
-      "label": "Player",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png",
-      "localPath": "assets/classic/media/player.png"
-    },
-    {
-      "id": "civilian",
-      "label": "Civilian",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588201026472_Human%20Man%20Person.png",
-      "localPath": "assets/classic/media/civilian.png"
-    },
-    {
-      "id": "ghost",
-      "label": "Ghost",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png",
-      "localPath": "assets/classic/media/ghost.png"
-    },
-    {
-      "id": "wall",
-      "label": "Wall prop",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png",
-      "localPath": "assets/classic/media/wall.png"
-    },
-    {
-      "id": "bouncy-wall",
-      "label": "Bouncy wall prop",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png",
-      "localPath": "assets/classic/media/bouncy-wall.png"
-    },
-    {
-      "id": "bed",
-      "label": "Bed prop",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593722553942_1.png",
-      "localPath": "assets/classic/media/bed.png"
-    },
-    {
-      "id": "small-box",
-      "label": "Small box prop",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593646496078_1.png",
-      "localPath": "assets/classic/media/small-box.png"
-    },
-    {
-      "id": "green-bed",
-      "label": "Green bed prop",
-      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png",
-      "localPath": "assets/classic/media/green-bed.png"
-    }
-  ],
-  "sourceCounts": {
-    "legacyScripts": 54,
-    "unitTypes": 8,
-    "itemTypes": 10,
-    "projectileTypes": 8,
-    "variables": 56,
-    "attributes": 5,
-    "topLevelTilesets": 6
-  }
+  ]
 }
