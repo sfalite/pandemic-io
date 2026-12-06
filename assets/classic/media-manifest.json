@@ -1,0 +1,152 @@
+{
+  "title": "Pandemic.io",
+  "gameSlug": "pandemic-io",
+  "sourceBackup": "reference/pandemic-io-original.json",
+  "notes": "Asset URLs and metadata extracted from the user-supplied classic JSON. The download script only packages the map, character/prop art, background music, and non-combat symptom cues.",
+  "map": {
+    "width": 61,
+    "height": 57,
+    "tileWidth": 64,
+    "tileHeight": 64,
+    "tileset": {
+      "name": "tilesheet_complete",
+      "firstgid": 1,
+      "tilewidth": 64,
+      "tileheight": 64,
+      "tilecount": 540,
+      "columns": 27,
+      "imagewidth": 1728,
+      "imageheight": 1280,
+      "image": "https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png"
+    },
+    "layers": [
+      {
+        "id": 1,
+        "name": "floor",
+        "type": "tilelayer",
+        "visible": true,
+        "nonZeroTiles": 3398
+      },
+      {
+        "id": 3,
+        "name": "floor2",
+        "type": "tilelayer",
+        "visible": true,
+        "nonZeroTiles": 0
+      },
+      {
+        "id": 4,
+        "name": "debris",
+        "type": "objectgroup",
+        "visible": true,
+        "objectCount": 44
+      },
+      {
+        "id": 2,
+        "name": "walls",
+        "type": "tilelayer",
+        "visible": true,
+        "nonZeroTiles": 703
+      },
+      {
+        "id": 5,
+        "name": "trees",
+        "type": "tilelayer",
+        "visible": true,
+        "nonZeroTiles": 193
+      }
+    ]
+  },
+  "music": [
+    {
+      "id": "background-music",
+      "sourceName": "background music",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3",
+      "localPath": "assets/classic/media/background-music.mp3",
+      "volume": 1.0,
+      "loop": true
+    }
+  ],
+  "sounds": [
+    {
+      "id": "cough",
+      "sourceName": "cough1",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3",
+      "localPath": "assets/classic/media/cough.mp3",
+      "volume": 1.0
+    },
+    {
+      "id": "sneeze",
+      "sourceName": "sneeze1",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3",
+      "localPath": "assets/classic/media/sneeze.mp3",
+      "volume": 1.0
+    },
+    {
+      "id": "vomit",
+      "sourceName": "vomit1",
+      "sourceUrl": "https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3",
+      "localPath": "assets/classic/media/vomit.mp3",
+      "volume": 1.0
+    }
+  ],
+  "sprites": [
+    {
+      "id": "player",
+      "label": "Player",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png",
+      "localPath": "assets/classic/media/player.png"
+    },
+    {
+      "id": "civilian",
+      "label": "Civilian",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588201026472_Human%20Man%20Person.png",
+      "localPath": "assets/classic/media/civilian.png"
+    },
+    {
+      "id": "ghost",
+      "label": "Ghost",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png",
+      "localPath": "assets/classic/media/ghost.png"
+    },
+    {
+      "id": "wall",
+      "label": "Wall prop",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png",
+      "localPath": "assets/classic/media/wall.png"
+    },
+    {
+      "id": "bouncy-wall",
+      "label": "Bouncy wall prop",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png",
+      "localPath": "assets/classic/media/bouncy-wall.png"
+    },
+    {
+      "id": "bed",
+      "label": "Bed prop",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593722553942_1.png",
+      "localPath": "assets/classic/media/bed.png"
+    },
+    {
+      "id": "small-box",
+      "label": "Small box prop",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1593646496078_1.png",
+      "localPath": "assets/classic/media/small-box.png"
+    },
+    {
+      "id": "green-bed",
+      "label": "Green bed prop",
+      "sourceUrl": "https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png",
+      "localPath": "assets/classic/media/green-bed.png"
+    }
+  ],
+  "sourceCounts": {
+    "legacyScripts": 54,
+    "unitTypes": 8,
+    "itemTypes": 10,
+    "projectileTypes": 8,
+    "variables": 56,
+    "attributes": 5,
+    "topLevelTilesets": 6
+  }
+}

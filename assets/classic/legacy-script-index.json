@@ -1,0 +1,462 @@
+[
+  {
+    "id": "playerJoins",
+    "name": "player joins",
+    "triggers": [
+      "playerJoinsGame"
+    ],
+    "actions": 11,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "playerLeaves",
+    "name": "player leaves",
+    "triggers": [
+      "playerLeavesGame"
+    ],
+    "actions": 4,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "initialize",
+    "name": "initialize",
+    "triggers": [
+      "gameStart"
+    ],
+    "actions": 20,
+    "conditions": 0,
+    "hasProtectedFlag": true
+  },
+  {
+    "id": "WVBs9bnDrR",
+    "name": "when unit attribute gets 0",
+    "triggers": [
+      "unitAttributeBecomesZero"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "6N8MViQVRT",
+    "name": "every second",
+    "triggers": [
+      "secondTick"
+    ],
+    "actions": 9,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "pkpfwxzVIi",
+    "name": "every tick",
+    "triggers": [
+      "frameTick"
+    ],
+    "actions": 5,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "jnmXfjvoSW",
+    "name": "infects tempUnit",
+    "triggers": [],
+    "actions": 5,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "6sJRAmZBLk",
+    "name": "chat commands",
+    "triggers": [
+      "playerSendsChatMessage"
+    ],
+    "actions": 5,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "PjyHxZrDLB",
+    "name": "when unit starts touching projectile",
+    "triggers": [
+      "unitTouchesProjectile"
+    ],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "D4Mfwy25af",
+    "name": "D4Mfwy25af",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "2m0N0hOKs7",
+    "name": "2m0N0hOKs7",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "VqPG0zTXUl",
+    "name": "VqPG0zTXUl",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "k2D3Xn9gX8",
+    "name": "k2D3Xn9gX8",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "b0U09BDVgD",
+    "name": "start",
+    "triggers": [],
+    "actions": 5,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "2raPSTUoql",
+    "name": "game over",
+    "triggers": [],
+    "actions": 5,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "kEh9AZJxO1",
+    "name": "reset",
+    "triggers": [],
+    "actions": 18,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "HrnmB2O6OO",
+    "name": "when unit uses item",
+    "triggers": [
+      "unitUsesItem"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "lkFtDpBzMJ",
+    "name": "open shop",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "g3Qm9Tm6E5",
+    "name": "makes tempUnit cough",
+    "triggers": [],
+    "actions": 4,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "jGeGPiymeC",
+    "name": "jGeGPiymeC",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "CUZYqJkkRF",
+    "name": "when unit gets attacked",
+    "triggers": [
+      "unitAttacksUnit"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "aJdS6TlDU6",
+    "name": "aJdS6TlDU6",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "t2gObExx3g",
+    "name": "makes tempUnit vomits",
+    "triggers": [],
+    "actions": 7,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "y9JTSV8WDP",
+    "name": "makes tempUnit poops diarreia",
+    "triggers": [],
+    "actions": 8,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "Tv4074YMAh",
+    "name": "reset tempUnit symptom",
+    "triggers": [],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "6qfr2XvHhC",
+    "name": "makes tempUnit sneezes",
+    "triggers": [],
+    "actions": 4,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "4mUJBK1adA",
+    "name": "F - user chat",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "rYarSFClx5",
+    "name": "send user chat message",
+    "triggers": [
+      "playerCustomInput"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "lDotEjSjD3",
+    "name": "when projectile attribute gets 0",
+    "triggers": [
+      "projectileAttributeBecomesZero"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "y2uZz9L4w2",
+    "name": "y2uZz9L4w2",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "ROvIJ2UYAk",
+    "name": "ROvIJ2UYAk",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "fHFzGO00nC",
+    "name": "fHFzGO00nC",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "g8VJnkMjka",
+    "name": "g8VJnkMjka",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "quwgy9i2eT",
+    "name": "quwgy9i2eT",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "JzIkM59B6H",
+    "name": "send tempPlayer info to playerObject",
+    "triggers": [],
+    "actions": 3,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "DYeDB71v9j",
+    "name": "debugging",
+    "triggers": [],
+    "actions": 6,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "rXk0sPdNNB",
+    "name": "P - open admin panel",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "No2aMkJHz7",
+    "name": "remove tempPlayer info in playerObject",
+    "triggers": [],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "LcY2AEd6Ca",
+    "name": "LcY2AEd6Ca",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "MrvkI3FVwT",
+    "name": "send tempPlayer chat message to chatLog",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "yRT1xiitR6",
+    "name": "send guest user chat message to guestChatLog",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "Sejq8IIzp5",
+    "name": "Sejq8IIzp5",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "bKUbiV2uzk",
+    "name": "bKUbiV2uzk",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "3UJJAk103z",
+    "name": "open debug",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "3ClmZakY6e",
+    "name": "open chat log",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "mxscFYhFX0",
+    "name": "open guest chat log",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "wTX4jU92QI",
+    "name": "wTX4jU92QI",
+    "triggers": [],
+    "actions": 0,
+    "conditions": 0,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "Cyar8oJYkZ",
+    "name": "when server shuts down",
+    "triggers": [
+      "serverShuttingDown"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "F3jNLp2Z29",
+    "name": "every render frame tick",
+    "triggers": [
+      "renderTick"
+    ],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "onETmYuDMU",
+    "name": "every 1 millisecond",
+    "triggers": [],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "wqfn16gPGA",
+    "name": "spawn civilians",
+    "triggers": [],
+    "actions": 1,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "pCgbaOX7FE",
+    "name": "choose a difficulty",
+    "triggers": [],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "rxKbY93AHI",
+    "name": "respawn",
+    "triggers": [],
+    "actions": 7,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  },
+  {
+    "id": "XYcBYWzX6R",
+    "name": "spawn debris",
+    "triggers": [],
+    "actions": 2,
+    "conditions": 3,
+    "hasProtectedFlag": false
+  }
+]
