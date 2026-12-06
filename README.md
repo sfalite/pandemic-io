@@ -11,6 +11,8 @@ A revival build of the classic **Pandemic.io** based on the original JSON backup
 - Five response tools inspired by the original item catalog: Scanner, Vaccine, Cleaner, Blower, and Baseball Bat.
 - Map-aware movement, synced players and civilians, a minimap on wider screens, and SDK touch controls.
 - A Modu-compatible data bridge (`client/modu-engine-bridge.ts`) that maps the classic JSON-style structures to the Modu Engine v2.0 data model while letting modd.io's simulation remain authoritative.
+- Background music from the original export with a music toggle, plus proximity-triggered cough/sneeze/death cues using original sound URLs.
+- A complete URL manifest (`assets/classic/media-manifest.json`) covering original audio, tilesheets, sprites and other linked media.
 
 The old game data is preserved unchanged at `assets/classic/pandemic-io-original.json`; the runtime rebuild focuses on the central infection/containment loop instead of pretending every old Taro action block can run unchanged in the new SDK.
 
@@ -29,23 +31,13 @@ The old game data is preserved unchanged at `assets/classic/pandemic-io-original
 
 The game is playable with touch controls supplied by `@moddio/client/browser` as well.
 
-## Run and test
+## Assets and running without Node.js on your PC
 
-Requires the modern modd.io SDK tooling and Node.js version supported by the current modd.io docs.
+You do **not** need Node.js just to import this project or use the original-media references. The browser loads the classic public music, sound, sprite and tilesheet URLs directly. Click **MUSIC OFF** in the game's header to enable or disable the background track; browsers require this click before starting music.
 
-```bash
-npm install
-npm run dev
-```
+The full list of asset URLs and their original JSON locations is in `assets/classic/media-manifest.json`. No local media-download command is included or required.
 
-Open two player tabs to test synchronized movement, infection and tools. Before publishing:
-
-```bash
-npm run test
-npm run play
-```
-
-If the JavaScriptCore/SpiderMonkey engines are not installed for deterministic testing yet, run the SDK's `npx moddio engines` command once and then repeat `npm run test`.
+Node.js is only needed if you choose to run the modd.io SDK locally with `npm run dev`, `npm run test`, or `npm run play`. If you import the files through your GitHub/modd.io workflow, you can skip those local commands and test the game on the platform.
 
 ## Importing manually
 
@@ -59,6 +51,6 @@ No files were committed to your GitHub repository as part of this work.
 ## Compatibility notes
 
 - `sim.ts` uses `@moddio/sim` and is the only multiplayer authority. The renderer never changes synced gameplay state.
-- The classic tile/sprite images still reference the public modd.io asset URLs contained in the original JSON. If the sandbox blocks those hosts, the renderer falls back to procedural tile and character drawings; the game remains playable, but the original textures will not appear.
+- The classic music, sound, tile and sprite assets are referenced by their public HTTPS URLs as recorded in the original JSON. If the platform blocks a host or a source asset is removed, its original media may not play or render; tiles and characters have procedural fallbacks.
 - The migration bridge preserves the legacy structure and exposes a Modu-shaped manifest for assets/entity metadata. The classic script action trees are archived intact, but all 54 old Taro scripts are **not** automatically executable by the new SDK. The infection and cure loop is implemented directly in the deterministic sim.
 - This project has not been published and has not changed the GitHub repository automatically.
