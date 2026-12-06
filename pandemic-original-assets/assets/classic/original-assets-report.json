@@ -1,0 +1,178 @@
+{
+  "title": "Pandemic.io original asset pack",
+  "downloadedAt": "2026-12-06T16:03:25.723Z",
+  "downloaded": [
+    {
+      "path": "assets/classic/media/tilesheet.png",
+      "bytes": 219184,
+      "source": "https://cache.modd.io/asset/spriteImage/1774230968119_tilesheetnew_(1).png"
+    },
+    {
+      "path": "assets/classic/media/player.png",
+      "bytes": 8916,
+      "source": "https://cache.modd.io/asset/spriteImage/1588721396532_Cop.png"
+    },
+    {
+      "path": "assets/classic/media/civilian.png",
+      "bytes": 6179,
+      "source": "https://cache.modd.io/asset/spriteImage/1588201026472_Human%20Man%20Person.png"
+    },
+    {
+      "path": "assets/classic/media/ghost.png",
+      "bytes": 6266,
+      "source": "https://cache.modd.io/asset/spriteImage/1773619445096_ghost_human.png"
+    },
+    {
+      "path": "assets/classic/media/wall.png",
+      "bytes": 1394,
+      "source": "https://cache.modd.io/asset/spriteImage/1588715446751_Metal_Box_Crate_Wall.png"
+    },
+    {
+      "path": "assets/classic/media/bouncy-wall.png",
+      "bytes": 921,
+      "source": "https://cache.modd.io/asset/spriteImage/1774116679524_pink_box.png"
+    },
+    {
+      "path": "assets/classic/media/bed.png",
+      "bytes": 1208,
+      "source": "https://cache.modd.io/asset/spriteImage/1593722553942_1.png"
+    },
+    {
+      "path": "assets/classic/media/small-box.png",
+      "bytes": 528,
+      "source": "https://cache.modd.io/asset/spriteImage/1593646496078_1.png"
+    },
+    {
+      "path": "assets/classic/media/green-bed.png",
+      "bytes": 1193,
+      "source": "https://cache.modd.io/asset/spriteImage/1597257830905_12414124.png"
+    },
+    {
+      "path": "assets/classic/media/research-cure.png",
+      "bytes": 13428,
+      "source": "https://cache.modd.io/asset/spriteImage/1732678339713_potion3.png"
+    },
+    {
+      "path": "assets/classic/media/pill.png",
+      "bytes": 5919,
+      "source": "https://cache.modd.io/asset/spriteImage/1588274229831_Red%20Pill.png"
+    },
+    {
+      "path": "assets/classic/media/scanner.png",
+      "bytes": 9977,
+      "source": "https://cache.modd.io/asset/spriteImage/1588724901651_Flashlight.png"
+    },
+    {
+      "path": "assets/classic/media/covid-mask.png",
+      "bytes": 234,
+      "source": "https://cache.modd.io/asset/spriteImage/1620269567581_New_Piskel-1.png_(5).png"
+    },
+    {
+      "path": "assets/classic/media/vaccine.png",
+      "bytes": 4579,
+      "source": "https://cache.modd.io/asset/spriteImage/1589827135807_leaf.png"
+    },
+    {
+      "path": "assets/classic/media/cleaner.png",
+      "bytes": 2926,
+      "source": "https://cache.modd.io/asset/spriteImage/1589828378177_leaf.png"
+    },
+    {
+      "path": "assets/classic/media/virus.png",
+      "bytes": 51612,
+      "source": "https://cache.modd.io/asset/spriteImage/1774315714996_virus.png"
+    },
+    {
+      "path": "assets/classic/media/vomit.png",
+      "bytes": 6203,
+      "source": "https://cache.modd.io/asset/spriteImage/1774227399309_vomit_(1).png"
+    },
+    {
+      "path": "assets/classic/media/diarrhea.png",
+      "bytes": 5835,
+      "source": "https://cache.modd.io/asset/spriteImage/1774227302020_diarreia_(1).png"
+    },
+    {
+      "path": "assets/classic/media/cleaner-bubble.png",
+      "bytes": 41872,
+      "source": "https://cache.modd.io/asset/spriteImage/1695076458368_bubble_less_HD.png"
+    },
+    {
+      "path": "assets/classic/media/scanner-circle.png",
+      "bytes": 16339,
+      "source": "https://cache.modd.io/asset/spriteImage/1588821980714_Green_Laser_Circle.png"
+    },
+    {
+      "path": "assets/classic/media/logo.png",
+      "bytes": 15302,
+      "source": "https://cache.modd.io/asset/spriteImage/1774228383157_logo.08e05f95.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/tilesheet-complete.png",
+      "bytes": 179986,
+      "source": "https://cache.modd.io/two_houses-0.18/tilesheet.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/2x1.png",
+      "bytes": 8422,
+      "source": "https://cache.modd.io/two_houses-0.18/2x1.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/2x3.png",
+      "bytes": 3689,
+      "source": "https://cache.modd.io/two_houses-0.18/2x3.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/3x1.png",
+      "bytes": 6605,
+      "source": "https://cache.modd.io/two_houses-0.18/3x1.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/3x4.png",
+      "bytes": 66590,
+      "source": "https://cache.modd.io/two_houses-0.18/3x4.png"
+    },
+    {
+      "path": "assets/classic/media/tilesets/shop.png",
+      "bytes": 4337,
+      "source": "https://cache.modd.io/two_houses-0.18/spritesheet/shop.png"
+    },
+    {
+      "path": "assets/classic/media/pandemic-ambient-loop.mp3",
+      "bytes": 1812864,
+      "source": "https://cache.modd.io/asset/sound/1773614887622_Outbreak1.mp3"
+    },
+    {
+      "path": "assets/classic/media/cough.mp3",
+      "bytes": 42112,
+      "source": "https://cache.modd.io/asset/sound/1773600703925_man_cough.mp3"
+    },
+    {
+      "path": "assets/classic/media/scream.mp3",
+      "bytes": 17536,
+      "source": "https://cache.modd.io/asset/sound/1773616299597_man_scream1.mp3"
+    },
+    {
+      "path": "assets/classic/media/poo.mp3",
+      "bytes": 27917,
+      "source": "https://cache.modd.io/asset/sound/1770943873056_wet-fart_1.mp3"
+    },
+    {
+      "path": "assets/classic/media/sneeze.mp3",
+      "bytes": 50991,
+      "source": "https://cache.modd.io/asset/sound/1773888391714_dragon-studio-sneeze-390286.mp3"
+    },
+    {
+      "path": "assets/classic/media/vomit.mp3",
+      "bytes": 129024,
+      "source": "https://cache.modd.io/asset/sound/1773888409394_soundreality-vomit-150122.mp3"
+    }
+  ],
+  "failed": [
+    {
+      "path": "assets/classic/media/cover.png",
+      "url": "https://cache.modd.io/1501275562940_two%20houses%20cover.png",
+      "error": "HTTP 404"
+    }
+  ]
+}
