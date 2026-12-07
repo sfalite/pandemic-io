@@ -1,4 +1,8 @@
 import { CLASSIC_LEGACY_DATA } from "./classic-legacy-data.js";
+import { TriggerManager } from "./modu-vendor/engine/core/scripting/TriggerManager.js";
+import { ConditionEvaluator } from "./modu-vendor/engine/core/scripting/ConditionEvaluator.js";
+import { VariableStore } from "./modu-vendor/engine/core/scripting/VariableStore.js";
+import { EventEmitter } from "./modu-vendor/engine/core/events/EventEmitter.js";
 import { createClassicAttributeState, getClassicAttributeMaximum, getClassicEntityDimensions, readClassicAttribute, writeClassicAttribute } from "./modu-actor-runtime.js";
 
 export interface ModuRuntimeContext<T> {
@@ -40,6 +44,24 @@ const MAX_SCRIPT_DEPTH = 32;
 const MAX_SCRIPTS_PER_TRIGGER = 300;
 const MAX_SCHEDULED_ACTIONS = 80;
 const globals = CLASSIC_LEGACY_DATA.scripts as Record<string, LegacyScript>;
+
+const variableStoreCache = new WeakMap<object, VariableStore>();
+function variableStoreFor(state: RuntimeState): VariableStore {
+  const key = state as object;
+  let store = variableStoreCache.get(key);
+  if (store) return store;
+  store = new VariableStore();
+  const globalValues: Record<string, { value: unknown; type: string }> = {};
+  for (const [name, value] of Object.entries(asRecord(state.legacyVariables))) globalValues[name] = { value, type: typeof value };
+  store.loadGlobals(globalValues);
+  for (const [entityId, values] of Object.entries(asRecord(state.legacyEntityVariables)))
+    for (const [name, value] of Object.entries(asRecord(values))) store.setEntityVar(entityId, name, value, typeof value);
+  for (const [playerId, values] of Object.entries(asRecord(state.legacyPlayerVariables)))
+    for (const [name, value] of Object.entries(asRecord(values))) store.setPlayerVar(playerId, name, value, typeof value);
+  variableStoreCache.set(key, store);
+  return store;
+}
+const officialConditionEvaluator = new ConditionEvaluator();
 
 function compareStable(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 function triggerName(trigger: LegacyTrigger): string { return typeof trigger === "string" ? trigger : String(trigger?.type ?? "unknown"); }
@@ -182,6 +204,8 @@ function readEntityVariable(state: RuntimeState, id: string, name: string): unkn
     if (key === "symptom") return actor.symptom ?? actor.symptomType;
     if (key === "health" || key === "speed") return readClassicAttribute(actor, key, finite(actor[key]));
   }
+  const cached = variableStoreFor(state).getEntityVar(id, name);
+  if (cached !== undefined) return cached;
   const vars = asRecord(asRecord(state.legacyEntityVariables)[id]);
   if (Object.prototype.hasOwnProperty.call(vars, name)) return vars[name];
   if (Object.prototype.hasOwnProperty.call(vars, key)) return vars[key];
@@ -191,6 +215,7 @@ function writeEntityVariable(state: RuntimeState, id: string, name: string, valu
   const maps = actorMaps(state);
   if (!asRecord(state.legacyEntityVariables)[id]) state.legacyEntityVariables[id] = {};
   state.legacyEntityVariables[id][name] = value;
+  variableStoreFor(state).setEntityVar(id, name, value);
   const actor = getActor(state, id);
   if (!actor) return;
   const field = normaliseField(name);
@@ -326,11 +351,11 @@ function evalValue(node: any, state: RuntimeState, context: ModuRuntimeContext<a
   const currentPlayerId = getActorId((context as any).selectedPlayer ?? context.playerId ?? (context as any).triggeringPlayerId);
   const resolve = (value: any) => evalValue(value, state, context);
   switch (f) {
-    case "getVariable": return maps && state.legacyVariables[String(node.variableName ?? node.name ?? "")];
+    case "getVariable": return variableStoreFor(state).getGlobal(String(node.variableName ?? node.name ?? ""));
     case "getPlayerVariable":
     case "getValueOfPlayerVariable": {
       const playerId = getActorId(resolve(node.player ?? currentPlayerId));
-      return playerId ? asRecord(asRecord(state.legacyPlayerVariables)[playerId])[String(node.variableName ?? entityVariableKey(node.variable) ?? "")] : undefined;
+      return playerId ? variableStoreFor(state).getPlayerVar(playerId, String(node.variableName ?? entityVariableKey(node.variable) ?? "")) : undefined;
     }
     case "getEntityVariable": return { __legacyEntityVariable: entityVariableKey(node.variable), entityId: getActorId(resolve(node.entity ?? currentActorId)) };
     case "getValueOfEntityVariable": {
@@ -446,18 +471,33 @@ function calculate(node: any, state: RuntimeState, context: ModuRuntimeContext<a
   return Number.isFinite(result) ? result : 0;
 }
 function evalCondition(condition: any, state: RuntimeState, context: ModuRuntimeContext<any>): boolean {
-  if (!Array.isArray(condition)) return !!evalValue(condition, state, context);
-  const spec = asRecord(condition[0]);
-  const operator = String(spec.operator ?? "");
-  if (!operator) return false;
-  if (condition.length <= 2 && condition[2] === undefined) return !!evalValue(condition[1], state, context);
-  if (operator === "AND") return asArray(condition[1]).every(c => evalCondition(c, state, context));
-  if (operator === "OR") return asArray(condition[1]).some(c => evalCondition(c, state, context));
-  return compareValues(operator, evalValue(condition[1], state, context), evalValue(condition[2], state, context));
+  const resolve = (value: any) => evalValue(value, state, context);
+  if (Array.isArray(condition)) {
+    const spec = asRecord(condition[0]);
+    const operator = String(spec.operator ?? "");
+    if (!operator) return condition.length > 1 ? !!resolve(condition[1]) : false;
+    if (condition.length <= 2 && condition[2] === undefined) return !!resolve(condition[1]);
+    // Preserve the original Taro list semantics for compound conditions; use the official evaluator for comparisons.
+    if (operator === "AND") return asArray(condition[1]).every(c => evalCondition(c, state, context));
+    if (operator === "OR") return asArray(condition[1]).some(c => evalCondition(c, state, context));
+  }
+  return officialConditionEvaluator.evaluate(condition, resolve);
 }
 
 export function createModuEngineRuntime<T>(nativeHandlers: Record<string, NativeHandler<T>>, adapters: ModuRuntimeAdapters<T> = {}) {
-  const { records, byId, byTrigger } = makeScriptRecords();
+  const { records, byId } = makeScriptRecords();
+  const recordsByRuntimeId = new Map(records.map(entry => [entry.id, entry]));
+  const officialTriggerManager = new TriggerManager();
+  const indexedScripts: Record<string, any> = {};
+  for (const entry of records) indexedScripts[entry.id] = {
+    ...entry.script,
+    name: String(entry.script.name ?? entry.id),
+    triggers: asArray(entry.script.triggers).map(triggerName),
+    actions: asArray(entry.script.actions),
+    parent: entry.parentTypeId,
+    parentCategory: entry.parentCategory,
+  };
+  officialTriggerManager.load(indexedScripts);
   const scheduled = new WeakMap<object, Array<{ dueFrame: number; actions: any[]; context: Record<string, unknown> }>>();
   const internal = new WeakMap<object, { actionsExecuted: number; scriptsExecuted: number; triggersFired: number; loopLimitHits: number; unsupportedActions: Record<string, number>; unsupportedFunctions: Record<string, number> }>();
   const diagnostics = (state: T) => {
@@ -471,6 +511,11 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
     item.unsupportedFunctions = { ...reportedFunctions };
     return item;
   };
+  const runtimeEvents = new EventEmitter();
+  runtimeEvents.on("trigger", (...args: unknown[]) => {
+    const event = args[0] as { state?: T } | undefined;
+    if (event?.state) diagnostics(event.state).triggersFired++;
+  });
   function contextualActorId(context: Record<string, any>): string | null {
     return getActorId(context.unitId ?? context.triggeringUnitId ?? context.playerId ?? context.thisEntity ?? context.selectedUnit);
   }
@@ -508,6 +553,7 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
   function setVariable(state: RuntimeState, name: string, value: unknown): void {
     if (!state.legacyVariables || typeof state.legacyVariables !== "object") state.legacyVariables = createLegacyVariableDefaults();
     state.legacyVariables[name] = value;
+    variableStoreFor(state).setGlobal(name, value);
   }
   function spawnItemOnActor(state: RuntimeState, actorId: string, itemTypeId: string, quantity = 1): boolean {
     const actor = getActor(state, actorId);
@@ -561,7 +607,11 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
           case "setPlayerVariable": {
             const pid = idOf(action.player ?? context.playerId); if (!pid) break;
             if (!asRecord(state.legacyPlayerVariables)[pid]) state.legacyPlayerVariables[pid] = {};
-            state.legacyPlayerVariables[pid][String(action.variableName ?? "")] = resolve(action.value); break;
+            const variableName = String(action.variableName ?? "");
+            const variableValue = resolve(action.value);
+            state.legacyPlayerVariables[pid][variableName] = variableValue;
+            variableStoreFor(state).setPlayerVar(pid, variableName, variableValue);
+            break;
           }
           case "setEntityVariable": {
             const id = idOf(action.entity ?? context.unitId ?? context.playerId); const ref = resolve(action.variable);
@@ -741,9 +791,9 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
   return {
     emitTrigger(trigger: string, context: ModuRuntimeContext<T>): number {
       const state = context.state as RuntimeState;
-      diagnostics(context.state).triggersFired++;
+      runtimeEvents.emit("trigger", { state: context.state, trigger, frame: context.frame });
       executeDue(context.state, context.frame);
-      const list = byTrigger.get(trigger) ?? [];
+      const list = officialTriggerManager.getScriptsForTrigger(trigger).map(id => recordsByRuntimeId.get(id)).filter((entry): entry is ScriptRecord => !!entry);
       let invoked = 0;
       let scriptsProcessed = 0;
       for (const entry of list) {
@@ -822,6 +872,9 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
       const totalActions = records.reduce((total, entry) => total + asArray(entry.script.actions).length, 0);
       return {
         legacyDslInterpreter: true,
+        moduRuntimeBuildId: "MODU-ACTIVE-RUNTIME-R1-2026-12-07",
+        activeModuModules: ["TriggerManager", "ConditionEvaluator", "VariableStore", "EventEmitter", "AttributeManager", "AIComponent", "Entity", "Vec2", "TileMap", "Pathfinding", "modu-game-systems inventory/projectile adapters"],
+        intentionallyInactiveGroups: ["LocalGameSession/transportes: rede já é autoridade do modd.io", "PhysicsWorld3d/Rapier3D: jogo é 2D e o backend WASM não é iniciado", "Serializer/DeltaCompressor/InterestManagement: transporte e sincronização pertencem ao SDK do modd.io"],
         supportedActionTypes: ["condition", "setVariable", "increaseVariableByNumber", "decreaseVariableByNumber", "setEntityVariable", "setPlayerVariable", "setEntityAttribute", "setPlayerAttribute", "runScript", "forAllPlayers", "forAllUnits", "forAllEntities", "forAllItems", "forAllProjectiles", "repeat", "for", "while", "destroyEntity", "createUnitAtPosition", "createEntityAtPositionWithDimensions", "createProjectileAtPosition", "giveNewItemToUnit", "makeUnitPickupItem", "spawnItem", "dropItemAtPosition", "dropAllItems", "moveEntity", "setVelocityOfEntityXY", "applyImpulseOnEntityAngle", "sendChatMessage", "updateUiTextForEveryone", "setTimeOut"],
         originalGlobalScripts: Object.keys(globals).length,
         globalAndNestedScripts: records.length,
