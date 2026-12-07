@@ -49,6 +49,7 @@ export function createModuEngineRuntime<T>(nativeHandlers: Record<string, Native
         id, name: scripts[id]?.name ?? id, order: scripts[id]?.order ?? 0,
         triggers: (scripts[id]?.triggers ?? []).map(triggerName),
         actionBlocks: Array.isArray(scripts[id]?.actions) ? scripts[id].actions!.length : 0,
+        conditionBlocks: Array.isArray(scripts[id]?.conditions) ? scripts[id].conditions!.length : 0,
         hasNativeHandler: typeof nativeHandlers[id] === "function",
       }));
     },
