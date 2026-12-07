@@ -1,0 +1,5 @@
+Pandemic.io — Modu Modular R2
+Build: MODU-MODULAR-R2-2026-12-07
+Files: sim.ts, client/main.ts, engine/modu-engine-facade.ts, engine/modu-live-world.ts, engine/modu-live-protocol.ts, engine/modu-live-services.ts, engine/MODU_MODULE_USAGE.md
+
+The upstream module files remain separate and are not duplicated in this overlay. See engine/MODU_MODULE_USAGE.md for activated modules and modules intentionally not started in this 2D modd.io room.
