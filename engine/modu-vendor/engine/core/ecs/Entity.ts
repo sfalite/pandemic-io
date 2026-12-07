@@ -3,7 +3,9 @@ import { Component } from './Component';
 
 let _nextId = 0;
 function generateId(): string {
-  return `entity_${++_nextId}_${Math.random().toString(36).slice(2, 10)}`;
+  const id = _nextId;
+  _nextId = _nextId + 1;
+  return `entity_${id}`;
 }
 
 type ComponentClass<T extends Component> = { readonly id: string; new (...args: unknown[]): T; };
