@@ -1,4 +1,5 @@
 import { CLASSIC_DEBRIS_DATA } from "./classic-debris-data.js";
+import { getClassicEntityDimensions } from "./engine/modu-actor-runtime.js";
 
 export interface ClassicDebrisBody {
   id: string;
@@ -340,10 +341,12 @@ export function resolvePlayerCivilianCollisions(
 ): void {
   const playerIds = Object.keys(players).sort();
   const civilianIds = Object.keys(civilians).sort();
-  // Original bodyTypes.default is a 54x44 rectangle; the collider rotates with aim.
-  const halfWidth = 27;
-  const halfHeight = 22;
-  const civilianRadius = 20;
+  // Use the legacy physics-body fixture dimensions (not the rendered sprite bounds).
+  const playerBody = getClassicEntityDimensions("unitTypes", "homie");
+  const civilianBody = getClassicEntityDimensions("unitTypes", "e4lOxYfOVw");
+  const halfWidth = playerBody.hitboxWidth / 2;
+  const halfHeight = playerBody.hitboxHeight / 2;
+  const civilianRadius = Math.min(civilianBody.hitboxWidth, civilianBody.hitboxHeight) / 2;
   for (let pass = 0; pass < 2; pass++) {
     for (const playerId of playerIds) {
       const player = players[playerId];

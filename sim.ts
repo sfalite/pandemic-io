@@ -1,9 +1,13 @@
 import { defineSim } from "@moddio/sim";
 import { createClassicDebris, resolveCircleAgainstDebris, resolvePlayerCivilianCollisions, stepClassicDebris } from "./classic-physics.js";
-import { createModuEngineRuntime } from "./engine/modu-engine-runtime.js";
+import { createLegacyEntityVariableDefaults, createLegacyVariableDefaults, createModuEngineRuntime } from "./engine/modu-engine-runtime.js";
 import type { ClassicDebrisBody } from "./classic-physics.js";
 import { createModuInventory, syncModuInventory, createModuProjectile } from "./engine/modu-game-systems.js";
 import type { ModuInventory, ModuProjectile } from "./engine/modu-game-systems.js";
+import { getClassicEntityDimensions } from "./engine/modu-actor-runtime.js";
+import { createClassicAttributeState, getClassicAttributeMaximum, getClassicNpcAiDirection, readClassicAttribute, syncClassicActorComponents, writeClassicAttribute } from "./engine/modu-actor-runtime.js";
+import { CLASSIC_LEGACY_DATA } from "./engine/classic-legacy-data.js";
+import { createModuLegacyProjectile } from "./engine/modu-game-systems.js";
 // Inlined original wall-layer mask so the room bundle has no extra module import.
 const WALL_ROWS = ["1111111111111111111111111111111111111111111111111111111111111","1000000000000000000000000000000000000000000000100000000000001","1000000000000000000000000000000000000000000001100000000000001","1000000000000000000000000000000000000000000001010000000000001","1000001111111111011000111110111100000000000001000011111100001","1000000000000001010000100000000100000000000001000010000100001","1000000000000001100010100000000100000000000001000010000100001","1000000000000001110110100000000100000000000001000010000100001","1000000001000001010100100000000100000000000001000010000000001","1000000001000111000000100000000100000000000001000010000100001","1000000001111100000000111110000100000000000001000011111100001","1000000000000000000000100010000100000000000001000000000000001","1001111111000011111001100010110100000000000001000000000000001","1001000001111110001000100010100100000000000001000000000000001","1001000000000000001000100010100100000000000001000000000000001","1001000000000010001000101110100100000000000001000000000000001","1001000001000011111000100000111100000000000011000000000000001","1001000011000010000000100000010000000000000001000000000000001","1001111110000010000000000000010000000000000001000000000000001","1001000010000000000000000000010000000000000001000000000000001","1001000010000000000000100000010000000000000001000000000000001","1001000000000000000000100000010000000000000001000000000000001","1001110011001111001111111100010000000000000001000000000000001","1001000010000010000001000100010000000000000011010000000000001","1001000010000010000001000110110000000000000001010000000000001","1001000010000010000001000000000000000000000001100000000000001","1001000010000010000001000000000000000000000000110000000000001","1001111110000010000001000000000000000000000000100000000000001","1000000000000011111111000000000000000000000000100000000000001","1000000000000000000000000000000000000000000000100000000000001","1000000000000000000000000000000000000000000011110000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000011110000111011101","1000000000000000000000000000000000000000000001100000100000101","1000000000000000000000000000000000000000000001100000100000101","1000000000000000000000000011111100000000000000100000101110101","1000000000011001111111000010000100000000000000100000100100101","1000000000010000100001110011000100000000000000100000100100101","1000011101110000100000010001000100000000000000100000100100101","1000010000000000100000010001101100000000000000100000111111101","1000010000000000100000010000001000000000000010100000000000001","1000010000010000111100111110001000000000000001000000000000001","1000010000010000000000000010000000000000000001000000000000001","1000011111110111110011110010000000000000000001000000000000001","1000000010000100100001000010000000000000000001000000000000001","1000000000110000100001000000000000000000000001000000000000001","1000000000100000100001000010000110111011000101000000000000001","1000000010100000100001000010001001000100100011110000000000001","1000000010100000100001000010001100000010100000010000000000001","1000000011111111111111111110000001000000100001010000000000001","1000000000000000000000000000000000110000100001000000000000001","1000000000000000000000000000000000001111000001110000000000001","1000000000000000000000000000000000000000000000010000000000001","1111111111111111111111111111111111111111111111111111111111111"] as const;
 
@@ -39,6 +43,10 @@ interface PlayerState {
   id: string;
   name: string;
   unitTypeId: string;
+  attributes: Record<string, number>;
+  health: number;
+  speed: number;
+  dead: boolean;
   rotation: number;
   inventory: ModuInventory;
   x: number;
@@ -67,6 +75,15 @@ interface PlayerState {
 interface CivilianState {
   id: string;
   unitTypeId: string;
+  attributes: Record<string, number>;
+  health: number;
+  speed: number;
+  ownerPlayerId?: string | null;
+  aiState?: string;
+  aiTargetId?: string | null;
+  aiDirectionX?: number;
+  aiDirectionY?: number;
+  healthZeroEmitted?: boolean;
   rotation: number;
   x: number;
   y: number;
@@ -85,16 +102,23 @@ interface CivilianState {
   pushY: number;
   pushUntil: number;
 }
+interface LegacyWorldItem { id: string; entityKind: "item"; itemTypeId: string; name: string; x: number; y: number; rotation: number; width: number; height: number; hitboxWidth: number; hitboxHeight: number; ownerPlayerId: string | null; attributes: Record<string, number>; }
 interface SterileZone { id: number; x: number; y: number; radius: number; expiresAt: number }
 interface Pulse { id: number; kind: string; x: number; y: number; radius: number; expiresAt: number }
 interface PandemicState {
   players: Record<string, PlayerState>;
   civilians: Record<string, CivilianState>;
+  items: LegacyWorldItem[];
   debris: ClassicDebrisBody[];
   projectiles: ModuProjectile[];
   sterileZones: SterileZone[];
   pulses: Pulse[];
   nextEffectId: number;
+  legacyVariables: Record<string, unknown>;
+  legacyEntityVariables: Record<string, Record<string, unknown>>;
+  legacyPlayerVariables: Record<string, Record<string, unknown>>;
+  legacyRandomSeed: number;
+  legacyDiagnostics?: Record<string, unknown>;
   round: {
     phase: "briefing" | "active" | "victory" | "overrun";
     difficulty: string;
@@ -290,6 +314,23 @@ function useSelectedTool(state: PandemicState, player: PlayerState, frame: numbe
   }
 }
 
+function projectileIntersectsCivilian(projectile: ModuProjectile, civilian: CivilianState): boolean {
+  const dx = civilian.x - projectile.x;
+  const dy = civilian.y - projectile.y;
+  const angle = Math.atan2(projectile.vy, projectile.vx);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const localX = dx * cos + dy * sin;
+  const localY = -dx * sin + dy * cos;
+  const halfWidth = Math.max(1, Number(projectile.hitboxWidth ?? projectile.width ?? projectile.radius * 2)) / 2;
+  const halfHeight = Math.max(1, Number(projectile.hitboxHeight ?? projectile.height ?? projectile.radius * 2)) / 2;
+  const closestX = Math.max(-halfWidth, Math.min(halfWidth, localX));
+  const closestY = Math.max(-halfHeight, Math.min(halfHeight, localY));
+  const x = localX - closestX;
+  const y = localY - closestY;
+  return x * x + y * y <= CIVILIAN_RADIUS * CIVILIAN_RADIUS;
+}
+
 function stepModuProjectiles(state: PandemicState, frame: number): void {
   const remaining: ModuProjectile[] = [];
   const ordered = [...state.projectiles].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -303,10 +344,24 @@ function stepModuProjectiles(state: PandemicState, frame: number): void {
       if (civilian.dead) continue;
       const dx = civilian.x - projectile.x;
       const dy = civilian.y - projectile.y;
-      const hitRadius = CIVILIAN_RADIUS + projectile.radius;
-      if (dx * dx + dy * dy <= hitRadius * hitRadius) { target = civilian; break; }
+      if (projectileIntersectsCivilian(projectile, civilian)) { target = civilian; break; }
     }
     const owner = state.players[projectile.ownerPlayerId];
+    if (projectile.kind === "legacy") {
+      if (target) {
+        moduRuntime.emitTrigger("entityTouchesUnit", { state, unitId: target.id, projectileId: projectile.id, playerId: projectile.ownerPlayerId, frame });
+        moduRuntime.emitTrigger("unitTouchesProjectile", { state, unitId: target.id, projectileId: projectile.id, playerId: projectile.ownerPlayerId, frame });
+        moduRuntime.emitTrigger("projectileAttributeBecomesZero", { state, projectileId: projectile.id, playerId: projectile.ownerPlayerId, frame, attributeId: "health" });
+        continue;
+      }
+      if (frame >= projectile.expiresAt || projectile.travelled >= projectile.maxDistance || isBlocked(projectile.x, projectile.y, Math.max(1, projectile.radius))) {
+        moduRuntime.emitTrigger("entityTouchesWall", { state, projectileId: projectile.id, playerId: projectile.ownerPlayerId, frame });
+        moduRuntime.emitTrigger("projectileAttributeBecomesZero", { state, projectileId: projectile.id, playerId: projectile.ownerPlayerId, frame, attributeId: "health" });
+        continue;
+      }
+      remaining.push(projectile);
+      continue;
+    }
     if (target) {
       if (projectile.kind === "scanner") {
         target.scannedUntil = frame + 180;
@@ -363,6 +418,43 @@ function updateCounts(state: PandemicState): void {
   state.round.playerInfections = playerInfections;
 }
 
+function nextLegacyRandom(state: PandemicState): number {
+  const current = Number.isFinite(state.legacyRandomSeed) ? state.legacyRandomSeed >>> 0 : 1296389973;
+  state.legacyRandomSeed = (Math.imul(current, 1664525) + 1013904223) >>> 0;
+  return state.legacyRandomSeed / 0x100000000;
+}
+function createLegacyUnitFromScript(state: PandemicState, unitTypeId: string, position: { x: number; y: number }, ownerPlayerId: string | null, frame: number): string | null {
+  if (unitTypeId === "homie" && ownerPlayerId && state.players[ownerPlayerId]) return ownerPlayerId;
+  if (!unitTypeId || !CLASSIC_LEGACY_DATA.unitTypes?.[unitTypeId]) return null;
+  const id = "legacy-unit-" + state.nextEffectId++;
+  const attributes = createClassicAttributeState(unitTypeId);
+  const direction = DIRECTIONS[Math.floor(nextLegacyRandom(state) * DIRECTIONS.length)];
+  const x = Math.max(CIVILIAN_RADIUS, Math.min(WORLD_WIDTH - CIVILIAN_RADIUS, Number(position.x) || WORLD_WIDTH / 2));
+  const y = Math.max(CIVILIAN_RADIUS, Math.min(WORLD_HEIGHT - CIVILIAN_RADIUS, Number(position.y) || WORLD_HEIGHT / 2));
+  state.civilians[id] = { id, unitTypeId, rotation: Math.atan2(direction[1], direction[0]), x, y, attributes, health: Number(attributes.health ?? 100), speed: Number(attributes.speed ?? 0), ownerPlayerId, infected: false, dead: false, recovered: false, immuneUntil: 0, illnessTicks: 0, symptomatic: false, symptom: "cough", scannedUntil: 0, moveX: direction[0], moveY: direction[1], nextMoveFrame: frame + 30, pushX: 0, pushY: 0, pushUntil: 0 };
+  state.legacyEntityVariables[id] = createLegacyEntityVariableDefaults(unitTypeId);
+  return id;
+}
+function createLegacyProjectileFromScript(state: PandemicState, projectileTypeId: string, position: { x: number; y: number }, angle: number, frame: number, context: Record<string, unknown>): string | null {
+  if (!CLASSIC_LEGACY_DATA.projectileTypes?.[projectileTypeId]) return null;
+  const action = context.action && typeof context.action === "object" ? context.action as Record<string, unknown> : {};
+  const owner = typeof context.playerId === "string" ? context.playerId : typeof context.unitId === "string" ? context.unitId : "legacy";
+  const id = "legacy-projectile-" + state.nextEffectId++;
+  state.projectiles.push(createModuLegacyProjectile(id, owner, projectileTypeId, position.x, position.y, angle, frame, Number(action.force) || 0));
+  state.legacyEntityVariables[id] = createLegacyEntityVariableDefaults(projectileTypeId, "projectileTypes");
+  return id;
+}
+
+function createLegacyItemFromScript(state: PandemicState, itemTypeId: string, position: { x: number; y: number }, ownerPlayerId: string | null, frame: number): string | null {
+  const definition = CLASSIC_LEGACY_DATA.itemTypes?.[itemTypeId];
+  if (!definition) return null;
+  const dimensions = getClassicEntityDimensions("itemTypes", itemTypeId, "dropped");
+  const attributes = createClassicAttributeState(itemTypeId, "itemTypes");
+  const id = "legacy-item-" + state.nextEffectId++;
+  state.items.push({ id, entityKind: "item", itemTypeId, name: String(definition.name ?? itemTypeId), x: Math.max(0, Math.min(WORLD_WIDTH, Number(position.x) || WORLD_WIDTH / 2)), y: Math.max(0, Math.min(WORLD_HEIGHT, Number(position.y) || WORLD_HEIGHT / 2)), rotation: 0, width: Math.max(1, dimensions.spriteWidth || 16), height: Math.max(1, dimensions.spriteHeight || 16), hitboxWidth: Math.max(1, dimensions.hitboxWidth || dimensions.spriteWidth || 16), hitboxHeight: Math.max(1, dimensions.hitboxHeight || dimensions.spriteHeight || 16), ownerPlayerId, attributes });
+  state.legacyEntityVariables[id] = createLegacyEntityVariableDefaults(itemTypeId, "itemTypes");
+  return id;
+}
 const moduRuntime = createModuEngineRuntime<PandemicState>({
   initialize: ({ state }) => updateCounts(state),
   playerJoins: ({ state }) => updateCounts(state),
@@ -380,6 +472,13 @@ const moduRuntime = createModuEngineRuntime<PandemicState>({
   "lDotEjSjD3": ({ state }) => updateCounts(state),
   "CUZYqJkkRF": ({ state }) => updateCounts(state),
   "WVBs9bnDrR": ({ state }) => updateCounts(state),
+}, {
+  createUnit: createLegacyUnitFromScript,
+  createItem: createLegacyItemFromScript,
+  createProjectile: createLegacyProjectileFromScript,
+  setMessage: (state, message, frame, duration) => setMessage(state, message, frame, duration),
+  isBlocked: (x, y, radius) => isBlocked(x, y, radius),
+  onAttributeZero: (state, id, attributeId, frame) => { const isProjectile = state.projectiles.some(projectile => projectile.id === id); if (isProjectile) moduRuntime.emitTrigger("projectileAttributeBecomesZero", { state, projectileId: id, frame, attributeId }); else moduRuntime.emitTrigger("unitAttributeBecomesZero", { state, unitId: id, frame, attributeId }); },
 });
 
 export default defineSim({
@@ -399,9 +498,12 @@ export default defineSim({
       const id = `c${String(i + 1).padStart(3, "0")}`;
       const pos = randomOpenPosition(ctx);
       const infected = i < STARTING_INFECTED;
+      const attributes = createClassicAttributeState("e4lOxYfOVw");
       const dir = DIRECTIONS[ctx.int(DIRECTIONS.length)];
       civilians[id] = {
         id, unitTypeId: "e4lOxYfOVw", rotation: Math.atan2(dir[1], dir[0]), x: pos.x, y: pos.y,
+        attributes, health: Number(attributes.health ?? 100), speed: Number(attributes.speed ?? 9),
+        aiState: "wander", aiTargetId: null, aiDirectionX: dir[0], aiDirectionY: dir[1],
         infected, dead: false, recovered: false, immuneUntil: 0,
         illnessTicks: 0, symptomatic: false,
         symptom: ["cough", "sneeze", "fever", "fatigue"][ctx.int(4)],
@@ -422,11 +524,17 @@ export default defineSim({
     const initialState: PandemicState = {
       players: {} as Record<string, PlayerState>,
       civilians,
+      items: [] as LegacyWorldItem[],
       debris: createClassicDebris(),
       projectiles: [] as ModuProjectile[],
       sterileZones: [] as SterileZone[],
       pulses: [] as Pulse[],
       nextEffectId: 1,
+      legacyVariables: createLegacyVariableDefaults(),
+      legacyEntityVariables: {},
+      legacyPlayerVariables: {},
+      legacyRandomSeed: 1296389973,
+      legacyDiagnostics: {},
       round: {
         phase: "briefing" as "briefing" | "active" | "victory" | "overrun",
         difficulty,
@@ -449,10 +557,12 @@ export default defineSim({
   },
   join(state, id, ctx, info) {
     const pos = randomOpenPosition(ctx, PLAYER_RADIUS);
+    const attributes = createClassicAttributeState("homie");
     state.players[id] = {
       id,
       name: info.name || "Responder",
       unitTypeId: "homie", rotation: 0, inventory: createModuInventory(),
+      attributes, health: Number(attributes.health ?? 100), speed: Number(attributes.speed ?? 9.5), dead: false,
       x: pos.x, y: pos.y,
       move: [0, 0], aim: 0, tool: TOOL_SCAN,
       fire: false, cureTap: false, lastCureTap: false,
@@ -489,6 +599,7 @@ export default defineSim({
   step(state, ctx) {
     const frame = ctx.frame;
     state.round.elapsedFrames = frame;
+    syncClassicActorComponents(state);
     if (state.round.phase === "briefing" && frame >= BRIEFING_FRAMES) {
       state.round.phase = "active";
       setMessage(state, `OUTBREAK ACTIVE — ${state.round.difficulty} difficulty`, frame, 140);
@@ -503,7 +614,8 @@ export default defineSim({
       const dx = p.move[0];
       const dy = p.move[1];
       const len = Math.sqrt(dx * dx + dy * dy);
-      const speed = 4.15;
+      if (p.dead || readClassicAttribute(p, "health", 100) <= 0) { p.dead = true; continue; }
+      const speed = Math.max(0, readClassicAttribute(p, "speed", 9.5)) * (4.15 / 9.5);
       const nx = len > 1 ? dx / len : dx;
       const ny = len > 1 ? dy / len : dy;
       const previousX = p.x;
@@ -555,7 +667,11 @@ export default defineSim({
     for (const id of Object.keys(state.civilians).sort()) {
       const c = state.civilians[id];
       if (c.dead) continue;
-      if (c.infected && state.round.phase === "active") c.illnessTicks++;
+      if (c.infected && state.round.phase === "active") {
+        c.illnessTicks++;
+        const maxHealth = getClassicAttributeMaximum(c.unitTypeId, "health");
+        writeClassicAttribute(c, "health", Math.max(0, maxHealth * (1 - c.illnessTicks / 700)));
+      }
       if (c.infected && c.illnessTicks >= 90) c.symptomatic = true;
 
       if (c.pushUntil > frame) {
@@ -565,29 +681,15 @@ export default defineSim({
       } else {
         let chosenX = c.moveX;
         let chosenY = c.moveY;
-        if (c.infected && state.round.phase === "active" && frame % 8 === 0) {
-          let nearest: CivilianState | null = null;
-          let best = 250 * 250;
-          for (const otherId of Object.keys(state.civilians).sort()) {
-            const other = state.civilians[otherId];
-            if (other.dead || other.infected || other.id === c.id) continue;
-            const d = distanceSq(c, other);
-            if (d < best) { best = d; nearest = other; }
-          }
-          if (nearest) {
-            const tx = nearest.x - c.x;
-            const ty = nearest.y - c.y;
-            const d = Math.max(1, Math.sqrt(tx * tx + ty * ty));
-            chosenX = tx / d; chosenY = ty / d;
-          }
-        }
+        const aiDirection = getClassicNpcAiDirection(state, c, frame, state.round.phase, WALL_ROWS, TILE, MAP_COLS, MAP_ROWS);
+        if (aiDirection) { chosenX = aiDirection.x; chosenY = aiDirection.y; c.aiDirectionX = chosenX; c.aiDirectionY = chosenY; }
         if (frame >= c.nextMoveFrame) {
           const dir = DIRECTIONS[ctx.int(DIRECTIONS.length)];
           c.moveX = dir[0]; c.moveY = dir[1];
           c.nextMoveFrame = frame + 35 + ctx.int(70);
           if (!c.infected) { chosenX = c.moveX; chosenY = c.moveY; }
         }
-        const civSpeed = c.infected ? 0.8 : 0.55;
+        const civSpeed = Math.max(0, readClassicAttribute(c, "speed", 9)) * (c.infected ? (0.8 / 9) : (0.55 / 9));
         c.rotation = Math.atan2(chosenY, chosenX);
         const moved = moveWithMapCollision(c.x, c.y, chosenX * civSpeed, chosenY * civSpeed, CIVILIAN_RADIUS);
         const resolved = resolveCircleAgainstDebris(c.x, c.y, moved.x, moved.y, CIVILIAN_RADIUS, state.debris);
@@ -600,6 +702,9 @@ export default defineSim({
 
       if (c.infected && c.illnessTicks >= 700) {
         if (ctx.rng() < state.round.lethality) {
+          writeClassicAttribute(c, "health", 0);
+          moduRuntime.emitTrigger("unitAttributeBecomesZero", { state, unitId: c.id, frame, attributeId: "health" });
+          if (c.dead) { c.infected = false; c.symptomatic = false; addPulse(state, "death", c.x, c.y, 38, frame, 28); continue; }
           c.infected = false;
           c.dead = true;
           c.symptomatic = false;
@@ -609,6 +714,7 @@ export default defineSim({
           c.recovered = true;
           c.symptomatic = false;
           c.immuneUntil = frame + 1500;
+          writeClassicAttribute(c, "health", getClassicAttributeMaximum(c.unitTypeId, "health"));
         }
         c.illnessTicks = 0;
       }
@@ -651,7 +757,17 @@ export default defineSim({
       }
       for (const playerId of Object.keys(state.players).sort()) {
         const p = state.players[playerId];
-        if (p.infected) { p.illnessTicks++; continue; }
+        if (p.dead) continue;
+        if (p.infected) {
+          p.illnessTicks++;
+          const maxHealth = getClassicAttributeMaximum(p.unitTypeId, "health");
+          writeClassicAttribute(p, "health", Math.max(0, maxHealth * (1 - p.illnessTicks / 700)));
+          if (readClassicAttribute(p, "health", 100) <= 0) {
+            p.dead = true; p.infected = false;
+            moduRuntime.emitTrigger("unitAttributeBecomesZero", { state, unitId: p.id, playerId: p.id, frame, attributeId: "health" });
+          }
+          continue;
+        }
         for (const civId of Object.keys(state.civilians).sort()) {
           const c = state.civilians[civId];
           if (!c.infected || c.dead || distanceSq(p, c) > 54 * 54) continue;
@@ -686,6 +802,7 @@ export default defineSim({
 
     updateCounts(state);
     if (frame % 20 === 0) moduRuntime.emitTrigger("secondTick", { state, frame });
+    if (frame % 20 === 0) state.legacyDiagnostics = moduRuntime.getInterpreterDiagnostics(state);
     if (state.round.phase === "active" && state.round.infected === 0 && state.round.recovered > 0) {
       state.round.phase = "victory";
       setMessage(state, "OUTBREAK CONTAINED — no infected civilians remain", frame, 100000);
@@ -705,11 +822,13 @@ export default defineSim({
     return {
       players: state.players,
       civilians: state.civilians,
+      items: state.items,
       debris: state.debris,
       projectiles: state.projectiles,
       sterileZones: state.sterileZones,
       pulses: state.pulses,
-      round: state.round
+      round: state.round,
+      legacyDiagnostics: state.legacyDiagnostics
     };
   }
 });
