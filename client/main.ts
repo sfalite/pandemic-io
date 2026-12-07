@@ -6,16 +6,16 @@ import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
 import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 
 type Player = {
-  id: string; name: string; unitTypeId: string; rotation: number; inventory: { capacity: number; selectedSlot: number; items: Array<{ id: string; itemTypeId: string; name: string; slot: number; quantity: number; selected: boolean }> }; x: number; y: number; move: [number, number]; aim: number; tool: number;
+  id: string; name: string; unitTypeId: string; attributes?: Record<string, number>; health?: number; speed?: number; dead?: boolean; rotation: number; inventory: { capacity: number; selectedSlot: number; items: Array<{ id: string; itemTypeId: string; name: string; slot: number; quantity: number; selected: boolean }> }; x: number; y: number; move: [number, number]; aim: number; tool: number;
   fire: boolean; doses: number; cleanerCharges: number; blowerCharges: number; maskOn: boolean;
   infected: boolean; scans: number; cures: number;
 };
 type Civilian = {
-  id: string; unitTypeId: string; rotation: number; x: number; y: number; infected: boolean; dead: boolean; recovered: boolean;
+  id: string; unitTypeId: string; attributes?: Record<string, number>; health?: number; speed?: number; aiState?: string; aiTargetId?: string | null; rotation: number; x: number; y: number; infected: boolean; dead: boolean; recovered: boolean;
   symptomatic: boolean; symptom: string; scannedUntil: number; illnessTicks: number;
 };
 type Pulse = { id: number; kind: string; x: number; y: number; radius: number; expiresAt: number };
-type ModuProjectile = { id: string; entityKind: "projectile"; projectileTypeId: string; kind: "scanner" | "vaccine"; ownerPlayerId: string; x: number; y: number; vx: number; vy: number; radius: number; maxDistance: number; travelled: number; expiresAt: number };
+type ModuProjectile = { id: string; entityKind: "projectile"; projectileTypeId: string; kind: "scanner" | "vaccine" | "legacy"; ownerPlayerId: string; x: number; y: number; vx: number; vy: number; radius: number; width?: number; height?: number; hitboxWidth?: number; hitboxHeight?: number; maxDistance: number; travelled: number; expiresAt: number };
 type Debris = { id: string; gid: number; x: number; y: number; vx: number; vy: number; width: number; height: number; rotation: number; angularVelocity: number; density: number; friction: number; restitution: number; linearDamping: number; angularDamping: number };
 type SterileZone = { id: number; x: number; y: number; radius: number; expiresAt: number };
 type Round = {
@@ -23,7 +23,8 @@ type Round = {
   elapsedFrames: number; cureProgress: number; cureDiscovered: boolean; infected: number; healthy: number;
   recovered: number; deaths: number; playerInfections: number; message: string; messageUntil: number;
 };
-type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; debris: Debris[]; projectiles: ModuProjectile[]; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
+type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; items: WorldItem[]; debris: Debris[]; projectiles: ModuProjectile[]; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
+type WorldItem = { id: string; entityKind: "item"; itemTypeId: string; name: string; x: number; y: number; rotation: number; width: number; height: number; hitboxWidth: number; hitboxHeight: number; ownerPlayerId: string | null; attributes: Record<string, number> };
 type Layer = { name: string; type: string; visible?: boolean; opacity?: number; data?: readonly number[]; objects?: Array<Record<string, number | string | boolean>>; width?: number; height?: number };
 
 const TILE = CLASSIC_MAP.tileWidth;
@@ -399,8 +400,26 @@ function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img:
     ctx.moveTo(x + size * .12, y + size * .42); ctx.lineTo(x + size * .2, y + size * .64); ctx.stroke();
   }
 }
+function drawHealthBar(ctx: CanvasRenderingContext2D, x: number, y: number, health: number, maxHealth: number): void {
+  const width = 30, height = 4;
+  const ratio = Math.max(0, Math.min(1, health / Math.max(1, maxHealth)));
+  ctx.fillStyle = "#111b16dd"; ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, height + 2);
+  ctx.fillStyle = "#df6268"; ctx.fillRect(x - width / 2, y, width, height);
+  ctx.fillStyle = ratio > 0.5 ? "#61e09a" : ratio > 0.25 ? "#f4c866" : "#ff747d";
+  ctx.fillRect(x - width / 2, y, width * ratio, height);
+}
 function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): void {
   const frame = state.round.elapsedFrames;
+  // Placeholder geometry follows each legacy item’s original dropped-body dimensions/hitbox.
+  for (const item of state.items) {
+    const width = Math.max(2, Number(item.width || item.hitboxWidth || 16));
+    const height = Math.max(2, Number(item.height || item.hitboxHeight || 16));
+    ctx.save(); ctx.translate(item.x, item.y); ctx.rotate(Number(item.rotation || 0));
+    ctx.fillStyle = "#e8d9a7"; ctx.strokeStyle = "#fff0c6"; ctx.lineWidth = 1.5;
+    ctx.fillRect(-width / 2, -height / 2, width, height); ctx.strokeRect(-width / 2, -height / 2, width, height);
+    ctx.strokeStyle = "#8f7a46aa"; ctx.setLineDash([3, 3]); ctx.strokeRect(-item.hitboxWidth / 2, -item.hitboxHeight / 2, item.hitboxWidth, item.hitboxHeight); ctx.setLineDash([]);
+    ctx.restore();
+  }
   for (const zone of state.sterileZones) {
     ctx.fillStyle = "#70e6b20c"; ctx.strokeStyle = "#78e9b777"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -414,7 +433,11 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
       ctx.fillStyle = "#f05b6322"; ctx.beginPath(); ctx.arc(c.x, c.y, 35, 0, Math.PI * 2); ctx.fill();
     }
     if (c.dead) drawCharacter(ctx, c.x, c.y, civilianImage, 30, "#676d68", true);
-    else drawCharacter(ctx, c.x, c.y, civilianImage, 31, baseColor, false, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.width, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.height);
+    else {
+      drawCharacter(ctx, c.x, c.y, civilianImage, 31, baseColor, false, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.width, CLASSIC_ENTITY_DATA.entities.civilian.dimensions.height);
+      const health = Number(c.attributes?.health ?? c.health ?? 100);
+      if (health < 99.5) drawHealthBar(ctx, c.x, c.y - 34, health, 100);
+    }
     if (knowsInfection) {
       ctx.strokeStyle = c.symptomatic ? "#ff747e" : "#ffc76b";
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c.x, c.y - 2, 22, 0, Math.PI * 2); ctx.stroke();
@@ -436,9 +459,11 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rotation + Math.PI / 2);
-    drawCharacter(ctx, 0, CLASSIC_ENTITY_DATA.entities.player.dimensions.height * 0.12, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height);
+    drawCharacter(ctx, 0, CLASSIC_ENTITY_DATA.entities.player.dimensions.height * 0.12, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", p.dead === true, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height);
     ctx.restore();
     const aim = p.aim / 65535 * Math.PI * 2;
+    const playerHealth = Number(p.attributes?.health ?? p.health ?? 100);
+    if (playerHealth < 99.5) drawHealthBar(ctx, p.x, p.y - 39, playerHealth, 100);
     ctx.strokeStyle = isMe ? "#effff7b4" : "#dfd4ff77"; ctx.lineWidth = isMe ? 2.2 : 1.4;
     ctx.beginPath(); ctx.moveTo(p.x + Math.cos(aim) * 18, p.y + Math.sin(aim) * 18); ctx.lineTo(p.x + Math.cos(aim) * 40, p.y + Math.sin(aim) * 40); ctx.stroke();
     ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
@@ -449,13 +474,13 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
     }
   }
   for (const projectile of state.projectiles) {
-    ctx.fillStyle = projectile.kind === "vaccine" ? "#e8ffad" : "#8ef8df";
-    ctx.strokeStyle = projectile.kind === "vaccine" ? "#ffffe0" : "#dafef7";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.globalAlpha = 0.48;
-    ctx.beginPath(); ctx.moveTo(projectile.x - projectile.vx * 0.65, projectile.y - projectile.vy * 0.65); ctx.lineTo(projectile.x, projectile.y); ctx.stroke();
-    ctx.globalAlpha = 1;
+    const width = Math.max(2, Number(projectile.width ?? projectile.radius * 2));
+    const height = Math.max(2, Number(projectile.height ?? projectile.radius * 2));
+    ctx.save(); ctx.translate(projectile.x, projectile.y); ctx.rotate(Math.atan2(projectile.vy, projectile.vx));
+    ctx.fillStyle = projectile.kind === "vaccine" ? "#e8ffad" : projectile.kind === "legacy" ? "#c7d0c9aa" : "#8ef8df";
+    ctx.strokeStyle = projectile.kind === "vaccine" ? "#ffffe0" : "#dafef7"; ctx.lineWidth = 1.5;
+    ctx.fillRect(-width / 2, -height / 2, width, height); ctx.strokeRect(-width / 2, -height / 2, width, height); ctx.restore();
+    if (projectile.kind !== "legacy") { ctx.globalAlpha = 0.48; ctx.beginPath(); ctx.moveTo(projectile.x - projectile.vx * 0.65, projectile.y - projectile.vy * 0.65); ctx.lineTo(projectile.x, projectile.y); ctx.stroke(); ctx.globalAlpha = 1; }
   }
   for (const pulse of state.pulses) {
     const left = Math.max(0, Math.min(1, (pulse.expiresAt - frame) / 34));
@@ -558,7 +583,7 @@ function isUsableGameState(value: unknown): value is GameState {
   const state = value as Partial<GameState>;
   const round = state.round as Partial<Round> | undefined;
   if (!state.players || typeof state.players !== "object" ||
-      !state.civilians || typeof state.civilians !== "object" ||
+      !state.civilians || typeof state.civilians !== "object" || !Array.isArray(state.items) ||
       !Array.isArray(state.debris) || !Array.isArray(state.projectiles) ||
       !Array.isArray(state.pulses) || !Array.isArray(state.sterileZones) ||
       !round || typeof round !== "object") return false;

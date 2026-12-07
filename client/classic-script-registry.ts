@@ -57,9 +57,9 @@ export const CLASSIC_SCRIPT_MIGRATION_SUMMARY = {
   nativeEventDispatch: true,
   nativePortCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "ported").length,
   partiallyPortedCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "partially-ported").length,
-  legacyDslInterpreter: false,
+  legacyDslInterpreter: true,
   activeEntitySystems: ["Unit", "Player", "Item", "Projectile", "Inventory", "DeterministicPhysics"],
-  note: "Global and nested legacy script trees are preserved in the Modu manifest. Gameplay scripts are ported natively where their behavior maps to the current SDK; admin/chat/UI-specific Taro actions remain marked not-ported.",
+  note: "Global and nested legacy script trees are preserved in the Modu manifest. Gameplay scripts are ported natively where their behavior maps to the current SDK; admin/chat/UI-specific Taro actions and unknown function blocks are reported by runtime diagnostics instead of being silently claimed as executed.",
 };
 
 export const CLASSIC_PHYSICS_METADATA = {
