@@ -18,6 +18,11 @@ const NATIVE_PORTS: Record<string, { status: "ported" | "partially-ported"; impl
   "pCgbaOX7FE": { status: "ported", implementation: "difficulty selection in init" },
   "XYcBYWzX6R": { status: "ported", implementation: "createClassicDebris" },
   "rxKbY93AHI": { status: "partially-ported", implementation: "new-room initialization; per-entity respawn not ported" },
+  "WVBs9bnDrR": { status: "partially-ported", implementation: "native symptom/death counters; original UI effects differ" },
+  "PjyHxZrDLB": { status: "partially-ported", implementation: "scanner/vaccine projectile collision loop" },
+  "HrnmB2O6OO": { status: "partially-ported", implementation: "native Item use and Inventory synchronization" },
+  "CUZYqJkkRF": { status: "partially-ported", implementation: "native contact push and actor counters" },
+  "lDotEjSjD3": { status: "partially-ported", implementation: "native projectile expiry and dose refund" },
 };
 
 const NATIVE_PORTS_BY_NAME: Record<string, { status: "ported" | "partially-ported"; implementation: string }> = {
@@ -53,7 +58,8 @@ export const CLASSIC_SCRIPT_MIGRATION_SUMMARY = {
   nativePortCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "ported").length,
   partiallyPortedCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "partially-ported").length,
   legacyDslInterpreter: false,
-  note: "Legacy JSON script trees are preserved. Only mapped gameplay behaviour is reimplemented in sim.ts.",
+  activeEntitySystems: ["Unit", "Player", "Item", "Projectile", "Inventory", "DeterministicPhysics"],
+  note: "Global and nested legacy script trees are preserved in the Modu manifest. Gameplay scripts are ported natively where their behavior maps to the current SDK; admin/chat/UI-specific Taro actions remain marked not-ported.",
 };
 
 export const CLASSIC_PHYSICS_METADATA = {

@@ -24,7 +24,10 @@ export interface ModuCompatibleGameData {
     projectileTypes: Record<string, unknown>;
     playerTypes: Record<string, unknown>;
     propTypes: Record<string, unknown>;
+    bodyTypes: Record<string, unknown>;
+    entityTypeVariables: Record<string, unknown>;
   };
+  engineSystems: { entityKinds: string[]; inventory: boolean; projectileSimulation: boolean; deterministicPhysics: boolean };
   scripts: Record<string, { name: string; triggers: string[]; actions: unknown[]; conditions?: unknown[]; order?: number; migrationStatus?: string; nativeImplementation?: string | null }>;
   variables: Record<string, { value: unknown; type: string }>;
   abilities: Record<string, unknown>;
@@ -89,70 +92,74 @@ export function migrateLegacyGameData(source: any): ModuCompatibleGameData {
       itemTypes: asRecord(data.itemTypes),
       projectileTypes: asRecord(data.projectileTypes),
       playerTypes: asRecord(data.playerTypes),
-      propTypes: asRecord(data.propTypes)
+      propTypes: asRecord(data.propTypes),
+      bodyTypes: asRecord(data.bodyTypes),
+      entityTypeVariables: asRecord(data.entityTypeVariables)
     },
     scripts,
     variables,
     abilities: asRecord(data.abilities),
     attributes: asRecord(data.attributeTypes),
-    assets: { images: imageAssets, sounds: soundAssets, tilesets: tileAssets }
+    assets: { images: imageAssets, sounds: soundAssets, tilesets: tileAssets },
+    engineSystems: { entityKinds: ["Player", "Unit", "Item", "Projectile", "Inventory"], inventory: true, projectileSimulation: true, deterministicPhysics: true }
   };
 }
 
-/** A compact Modu-shaped runtime manifest created from the exact supplied backup. */
+function collectLegacyScriptDefinitions(source: Record<string, any>): Record<string, any> {
+  const result: Record<string, any> = {};
+  const globalScripts = source.scripts && typeof source.scripts === "object" ? source.scripts : {};
+  for (const [id, script] of Object.entries<any>(globalScripts)) result[id] = { ...script, id, scope: "global" };
+  const groups: Array<[string, Record<string, any>]> = [
+    ["unit", source.unitTypes ?? {}], ["item", source.itemTypes ?? {}],
+    ["projectile", source.projectileTypes ?? {}], ["player", source.playerTypes ?? {}],
+  ];
+  for (const [kind, types] of groups) {
+    for (const [typeId, entityType] of Object.entries<any>(types)) {
+      for (const [scriptId, script] of Object.entries<any>(entityType?.scripts ?? {})) {
+        const key = kind + ":" + typeId + ":" + scriptId;
+        result[key] = { ...script, id: key, originalScriptId: scriptId, scope: kind, parentTypeId: typeId };
+      }
+    }
+  }
+  return result;
+}
+
+/** Builds the Modu manifest from the original data tables, including nested entity scripts. */
 function buildRuntimeManifest(): ModuCompatibleGameData {
-  const unitTypes = Object.fromEntries(CLASSIC_REFERENCE.unitTypes.map(unit => [unit.id, {
-    name: unit.name, attributes: { health: { value: unit.health }, speed: { value: unit.speed } },
-    cellSheet: { url: unit.sprite }
-  }]));
-  const itemTypes = Object.fromEntries(CLASSIC_REFERENCE.itemTypes.map(item => [item.id, {
-    name: item.name, type: item.type
-  }]));
-  const projectileTypes = Object.fromEntries(CLASSIC_REFERENCE.projectileTypes.map(item => [item.id, { name: item.name }]));
-  const variables = Object.fromEntries(Object.entries(CLASSIC_REFERENCE.variables).map(([key, value]) => [key, {
-    value: value.default, type: value.dataType
-  }]));
-  const scripts = Object.fromEntries(CLASSIC_REFERENCE.scripts.map(script => {
-    const migration = CLASSIC_SCRIPT_REGISTRY.find(entry => entry.id === script.id);
-    return [script.id, {
-      name: script.name,
-      triggers: [...script.triggers],
-      actions: Array.isArray((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.actions) ? (CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id].actions : [],
-      conditions: Array.isArray((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.conditions) ? (CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id].conditions : [],
-      order: Number((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.order ?? 0),
-      migrationStatus: migration?.status ?? "not-ported",
-      nativeImplementation: migration?.implementation ?? null,
-    }];
+  const legacy = CLASSIC_LEGACY_DATA as Record<string, any>;
+  const normalizeTypes = (value: Record<string, any>) => Object.fromEntries(Object.entries(value ?? {}).map(([id, entry]) => [id, { id, name: entry?.name ?? id, ...entry }]));
+  const unitTypes = normalizeTypes(legacy.unitTypes ?? {});
+  const itemTypes = normalizeTypes(legacy.itemTypes ?? {});
+  const projectileTypes = normalizeTypes(legacy.projectileTypes ?? {});
+  const playerTypes = normalizeTypes(legacy.playerTypes ?? {});
+  const variables = Object.fromEntries(Object.entries<any>(legacy.variables ?? {}).map(([key, value]) => [key, { value: value?.default ?? value?.value ?? null, type: value?.dataType ?? typeof value?.default }]));
+  const scripts = Object.fromEntries(Object.entries<any>(collectLegacyScriptDefinitions(legacy)).map(([id, script]) => {
+    const scriptId = script.originalScriptId ?? id;
+    const migration = CLASSIC_SCRIPT_REGISTRY.find(entry => entry.id === id || entry.id === scriptId);
+    const triggers = Array.isArray(script?.triggers) ? script.triggers.map((trigger: any) => typeof trigger === "string" ? trigger : trigger?.type ?? "unknown") : [];
+    return [id, { ...script, name: script?.name ?? id, triggers, actions: Array.isArray(script?.actions) ? script.actions : [], conditions: Array.isArray(script?.conditions) ? script.conditions : [], order: Number(script?.order ?? 0), migrationStatus: migration?.status ?? "not-ported", nativeImplementation: migration?.implementation ?? null }];
   }));
   const imageAssets = Object.entries(CLASSIC_REFERENCE.sprites).map(([key, url]) => ({ key, url }));
-  const soundAssets = CLASSIC_REFERENCE.sounds.map((sound, index) => ({ key: `${sound.key ?? "sound"}_${index}`, url: sound.url ?? "" }));
+  const soundAssets = CLASSIC_REFERENCE.sounds.map((sound, index) => ({ key: String(sound.key ?? "sound") + "_" + index, url: sound.url ?? "" }));
   const mapAsLegacy = {
-    width: CLASSIC_MAP.width, height: CLASSIC_MAP.height,
-    tilewidth: CLASSIC_MAP.tileWidth, tileheight: CLASSIC_MAP.tileHeight,
-    tilesets: CLASSIC_MAP.tilesets.map(set => ({
-      name: set.name, firstgid: set.firstGid, tilewidth: set.tileWidth,
-      tileheight: set.tileHeight, columns: set.columns, tilecount: set.tileCount,
-      imagewidth: set.imageWidth, imageheight: set.imageHeight, image: set.image
-    })),
-    layers: CLASSIC_MAP.layers
+    width: CLASSIC_MAP.width, height: CLASSIC_MAP.height, tilewidth: CLASSIC_MAP.tileWidth, tileheight: CLASSIC_MAP.tileHeight,
+    tilesets: CLASSIC_MAP.tilesets.map(set => ({ name: set.name, firstgid: set.firstGid, tilewidth: set.tileWidth, tileheight: set.tileHeight, columns: set.columns, tilecount: set.tileCount, imagewidth: set.imageWidth, imageheight: set.imageHeight, image: set.image })),
+    layers: CLASSIC_MAP.layers,
   };
   return {
     version: "2.0",
-    settings: { frameRate: 20, maxPlayers: 32, mapBackgroundColor: CLASSIC_MAP.background, camera: { projectionMode: "orthogonal", zoom: 700 } },
+    settings: { frameRate: 20, maxPlayers: 32, mapBackgroundColor: CLASSIC_MAP.background, camera: { projectionMode: "orthogonal", zoom: 700 }, runtimeSystems: ["Unit", "Player", "Item", "Projectile", "Inventory", "DeterministicPhysics"] },
     map: mapAsLegacy,
-    entities: { unitTypes, itemTypes, projectileTypes, playerTypes: {}, propTypes: CLASSIC_PHYSICS_METADATA.propTypes },
-    scripts, variables, abilities: {}, attributes: {},
-    assets: {
-      images: imageAssets,
-      sounds: soundAssets,
-      tilesets: CLASSIC_MAP.tilesets.map(set => ({ key: set.name, url: set.image }))
-    }
+    entities: { unitTypes, itemTypes, projectileTypes, playerTypes, propTypes: CLASSIC_PHYSICS_METADATA.propTypes, bodyTypes: legacy.bodyTypes ?? {}, entityTypeVariables: legacy.entityTypeVariables ?? {} },
+    scripts, variables, abilities: legacy.abilities ?? {}, attributes: legacy.attributeTypes ?? {},
+    assets: { images: imageAssets, sounds: soundAssets, tilesets: CLASSIC_MAP.tilesets.map(set => ({ key: set.name, url: set.image })) },
+    engineSystems: { entityKinds: ["Player", "Unit", "Item", "Projectile", "Inventory"], inventory: true, projectileSimulation: true, deterministicPhysics: true },
   };
 }
 
 export const MODU_RUNTIME_MANIFEST = buildRuntimeManifest();
 export const MODU_FULL_LEGACY_DATA = CLASSIC_LEGACY_DATA;
-export const MODU_ORIGINAL_SCRIPT_COUNT = CLASSIC_REFERENCE.scriptCount;
+export const MODU_ORIGINAL_SCRIPT_COUNT = Object.keys(MODU_RUNTIME_MANIFEST.scripts).length;
 
 export const MODU_CLASSIC_SCRIPT_REGISTRY = CLASSIC_SCRIPT_REGISTRY;
 export const MODU_CLASSIC_SCRIPT_MIGRATION_SUMMARY = CLASSIC_SCRIPT_MIGRATION_SUMMARY;

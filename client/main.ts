@@ -6,15 +6,16 @@ import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
 import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 
 type Player = {
-  id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
+  id: string; name: string; unitTypeId: string; rotation: number; inventory: { capacity: number; selectedSlot: number; items: Array<{ id: string; itemTypeId: string; name: string; slot: number; quantity: number; selected: boolean }> }; x: number; y: number; move: [number, number]; aim: number; tool: number;
   fire: boolean; doses: number; cleanerCharges: number; blowerCharges: number; maskOn: boolean;
   infected: boolean; scans: number; cures: number;
 };
 type Civilian = {
-  id: string; x: number; y: number; infected: boolean; dead: boolean; recovered: boolean;
+  id: string; unitTypeId: string; rotation: number; x: number; y: number; infected: boolean; dead: boolean; recovered: boolean;
   symptomatic: boolean; symptom: string; scannedUntil: number; illnessTicks: number;
 };
 type Pulse = { id: number; kind: string; x: number; y: number; radius: number; expiresAt: number };
+type ModuProjectile = { id: string; entityKind: "projectile"; projectileTypeId: string; kind: "scanner" | "vaccine"; ownerPlayerId: string; x: number; y: number; vx: number; vy: number; radius: number; maxDistance: number; travelled: number; expiresAt: number };
 type Debris = { id: string; gid: number; x: number; y: number; vx: number; vy: number; width: number; height: number; rotation: number; angularVelocity: number; density: number; friction: number; restitution: number; linearDamping: number; angularDamping: number };
 type SterileZone = { id: number; x: number; y: number; radius: number; expiresAt: number };
 type Round = {
@@ -22,7 +23,7 @@ type Round = {
   elapsedFrames: number; cureProgress: number; cureDiscovered: boolean; infected: number; healthy: number;
   recovered: number; deaths: number; playerInfections: number; message: string; messageUntil: number;
 };
-type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; debris: Debris[]; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
+type GameState = { players: Record<string, Player>; civilians: Record<string, Civilian>; debris: Debris[]; projectiles: ModuProjectile[]; pulses: Pulse[]; sterileZones: SterileZone[]; round: Round };
 type Layer = { name: string; type: string; visible?: boolean; opacity?: number; data?: readonly number[]; objects?: Array<Record<string, number | string | boolean>>; width?: number; height?: number };
 
 const TILE = CLASSIC_MAP.tileWidth;
@@ -326,7 +327,7 @@ function drawTileLayer(ctx: CanvasRenderingContext2D, layer: Layer, bounds: Retu
     const rowStart = ty * MAP_COLS;
     for (let tx = left; tx <= right; tx++) {
       const gid = layer.data[rowStart + tx] ?? 0;
-      if (gid !== 0) drawTile(ctx, layer.name, gid, tx * TILE, ty * TILE);
+      if (gid !== 0) { ctx.imageSmoothingEnabled = false; drawTile(ctx, layer.name, gid, tx * TILE, ty * TILE, TILE + 0.65, TILE + 0.65); }
       else if (layer.name === "floor") {
         ctx.fillStyle = "#35463a";
         ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
@@ -432,12 +433,11 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
   for (const id of Object.keys(state.players).sort()) {
     const p = state.players[id];
     const isMe = id === latestPlayer?.id;
-    if (p.infected) {
-      ctx.fillStyle = "#ff5e6a2b"; ctx.beginPath(); ctx.arc(p.x, p.y, 36, 0, Math.PI * 2); ctx.fill();
-    }
-    drawCharacter(ctx, p.x, p.y, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height, (p.aim / 65535) * Math.PI * 2 + Math.PI / 2);
-    ctx.strokeStyle = isMe ? "#d6ffe9" : "#b7a5ef"; ctx.lineWidth = isMe ? 3 : 1.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y - 2, 23, 0, Math.PI * 2); ctx.stroke();
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation + Math.PI / 2);
+    drawCharacter(ctx, 0, CLASSIC_ENTITY_DATA.entities.player.dimensions.height * 0.12, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height);
+    ctx.restore();
     const aim = p.aim / 65535 * Math.PI * 2;
     ctx.strokeStyle = isMe ? "#effff7b4" : "#dfd4ff77"; ctx.lineWidth = isMe ? 2.2 : 1.4;
     ctx.beginPath(); ctx.moveTo(p.x + Math.cos(aim) * 18, p.y + Math.sin(aim) * 18); ctx.lineTo(p.x + Math.cos(aim) * 40, p.y + Math.sin(aim) * 40); ctx.stroke();
@@ -447,6 +447,15 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
     if (isMe && p.maskOn) {
       ctx.strokeStyle = "#8beac1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 11, 7, .15, Math.PI - .15); ctx.stroke();
     }
+  }
+  for (const projectile of state.projectiles) {
+    ctx.fillStyle = projectile.kind === "vaccine" ? "#e8ffad" : "#8ef8df";
+    ctx.strokeStyle = projectile.kind === "vaccine" ? "#ffffe0" : "#dafef7";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.48;
+    ctx.beginPath(); ctx.moveTo(projectile.x - projectile.vx * 0.65, projectile.y - projectile.vy * 0.65); ctx.lineTo(projectile.x, projectile.y); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   for (const pulse of state.pulses) {
     const left = Math.max(0, Math.min(1, (pulse.expiresAt - frame) / 34));
@@ -550,7 +559,7 @@ function isUsableGameState(value: unknown): value is GameState {
   const round = state.round as Partial<Round> | undefined;
   if (!state.players || typeof state.players !== "object" ||
       !state.civilians || typeof state.civilians !== "object" ||
-      !Array.isArray(state.debris) ||
+      !Array.isArray(state.debris) || !Array.isArray(state.projectiles) ||
       !Array.isArray(state.pulses) || !Array.isArray(state.sterileZones) ||
       !round || typeof round !== "object") return false;
   return (round.phase === "briefing" || round.phase === "active" || round.phase === "victory" || round.phase === "overrun") &&
@@ -641,6 +650,7 @@ async function startGame(): Promise<void> {
       }
 
       const ctx = view.begin(CLASSIC_MAP.background) as CanvasRenderingContext2D;
+      ctx.imageSmoothingEnabled = false;
       const width = view.width;
       const height = view.height;
       ctx.save();
