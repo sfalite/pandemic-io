@@ -265,3 +265,70 @@ export function resolveCircleAgainstDebris(
   }
   return { x, y };
 }
+
+/**
+ * Deterministic OBB-vs-circle collision between a mouse-aimed player and living civilians.
+ * Player orientation uses the same 0..65535 aim angle that the renderer rotates to.
+ * The optional wall test prevents contact separation from moving actors through map walls.
+ */
+export function resolvePlayerCivilianCollisions(
+  players: Record<string, { id: string; x: number; y: number; aim: number }>,
+  civilians: Record<string, { id: string; x: number; y: number; dead: boolean }>,
+  isBlocked: (x: number, y: number, radius: number) => boolean,
+): void {
+  const playerIds = Object.keys(players).sort();
+  const civilianIds = Object.keys(civilians).sort();
+  const halfWidth = 20;
+  const halfHeight = 20;
+  const civilianRadius = 20;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const playerId of playerIds) {
+      const player = players[playerId];
+      const angle = (player.aim / 65535) * Math.PI * 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      for (const civilianId of civilianIds) {
+        const civilian = civilians[civilianId];
+        if (civilian.dead) continue;
+        let dx = civilian.x - player.x;
+        let dy = civilian.y - player.y;
+        if (dx * dx + dy * dy > 58 * 58) continue;
+        const localX = dx * cos + dy * sin;
+        const localY = -dx * sin + dy * cos;
+        const closestX = Math.max(-halfWidth, Math.min(halfWidth, localX));
+        const closestY = Math.max(-halfHeight, Math.min(halfHeight, localY));
+        let normalX = localX - closestX;
+        let normalY = localY - closestY;
+        let distance = Math.hypot(normalX, normalY);
+        let penetration = 0;
+        if (distance < 0.0001) {
+          const penX = halfWidth - Math.abs(localX);
+          const penY = halfHeight - Math.abs(localY);
+          if (penX <= penY) { normalX = localX >= 0 ? 1 : -1; normalY = 0; penetration = civilianRadius + penX; }
+          else { normalX = 0; normalY = localY >= 0 ? 1 : -1; penetration = civilianRadius + penY; }
+        } else {
+          if (distance >= civilianRadius) continue;
+          normalX /= distance; normalY /= distance; penetration = civilianRadius - distance;
+        }
+        const nx = normalX * cos - normalY * sin;
+        const ny = normalX * sin + normalY * cos;
+        penetration += 0.25;
+        const civilianShare = penetration * 0.62;
+        const playerShare = penetration - civilianShare;
+        const nextCX = civilian.x + nx * civilianShare;
+        const nextCY = civilian.y + ny * civilianShare;
+        const nextPX = player.x - nx * playerShare;
+        const nextPY = player.y - ny * playerShare;
+        const civilianCanMove = !isBlocked(nextCX, nextCY, 20);
+        const playerCanMove = !isBlocked(nextPX, nextPY, 20);
+        if (civilianCanMove) { civilian.x = nextCX; civilian.y = nextCY; }
+        if (playerCanMove) { player.x = nextPX; player.y = nextPY; }
+        if (!civilianCanMove && !playerCanMove) {
+          const safeCivilianX = civilian.x + nx * Math.max(0, penetration - playerShare);
+          const safeCivilianY = civilian.y + ny * Math.max(0, penetration - playerShare);
+          if (!isBlocked(safeCivilianX, safeCivilianY, 20)) { civilian.x = safeCivilianX; civilian.y = safeCivilianY; }
+        }
+      }
+    }
+  }
+}
