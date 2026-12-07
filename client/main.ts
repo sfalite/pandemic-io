@@ -48,24 +48,24 @@ const canvas = requiredElement<HTMLCanvasElement>("#game-canvas");
 
 // Temporary, visible proof that the Modu runtime is wired into this client build.
 const moduRuntimePanel = document.createElement("aside");
-moduRuntimePanel.id = "modu-runtime-proof-r2";
+moduRuntimePanel.id = "modu-runtime-proof-r3";
 Object.assign(moduRuntimePanel.style, { position: "fixed", right: "12px", bottom: "68px", zIndex: "99999", maxWidth: "min(390px, calc(100vw - 24px))", maxHeight: "34vh", overflow: "auto", padding: "10px 12px", border: "1px solid #58e6a0", borderRadius: "10px", background: "rgba(6,18,15,.95)", color: "#e8fff0", font: "12px/1.45 ui-monospace, Consolas, monospace", boxShadow: "0 8px 28px rgba(0,0,0,.35)", pointerEvents: "none", whiteSpace: "pre-wrap" });
-moduRuntimePanel.textContent = "MODU MODULAR R2\nWaiting for simulation diagnostics…";
+moduRuntimePanel.textContent = "MODU MODULAR R3\nWaiting for simulation diagnostics…";
 document.body.appendChild(moduRuntimePanel);
 function updateModuRuntimeProof(value: unknown): void {
   const state = value as any;
   const diag = state && typeof state === "object" ? state.legacyDiagnostics : undefined;
-  if (!diag || diag.moduRuntimeBuildId !== "MODU-MODULAR-R2-2026-12-07") {
+  if (!diag || diag.moduRuntimeBuildId !== "MODU-MODULAR-R3-2026-12-07") {
     moduRuntimePanel.style.borderColor = "#e9b35a";
-    moduRuntimePanel.textContent = "CLIENT R2 LOADED\nSIM R2 NOT ACTIVE\nWaiting for matching diagnostics from sim.ts. If this remains, the published simulation is stale or the Security Check/build did not finish.";
+    moduRuntimePanel.textContent = "CLIENT R3 LOADED\nSIM R3 NOT ACTIVE\nWaiting for matching diagnostics from sim.ts. If this remains, the published simulation is stale or the Security Check/build did not finish.";
     return;
   }
   const metrics = diag.liveModuleMetrics && typeof diag.liveModuleMetrics === "object" ? diag.liveModuleMetrics : {};
   const modules = Array.isArray(diag.activeModuModules) ? diag.activeModuModules : [];
   const inactive = Array.isArray(diag.availableButNotStarted) ? diag.availableButNotStarted : [];
   moduRuntimePanel.style.borderColor = diag.moduRuntimeStatus === "active" ? "#58e6a0" : "#e9b35a";
-  moduRuntimePanel.textContent = "MODU MODULAR R2: " + String(diag.moduRuntimeStatus || "unknown").toUpperCase() +
-    "\nBuild: MODU-MODULAR-R2-2026-12-07" +
+  moduRuntimePanel.textContent = "MODU MODULAR R3: " + String(diag.moduRuntimeStatus || "unknown").toUpperCase() +
+    "\nBuild: MODU-MODULAR-R3-2026-12-07" +
     "\nModels — players " + (Number(metrics.playerModels) || 0) + ", NPCs " + (Number(metrics.unitModels) || 0) +
     "\nItems " + (Number(metrics.itemModels) || 0) + ", projectiles " + (Number(metrics.projectileModels) || 0) + ", props " + (Number(metrics.propModels) || 0) +
     "\nRegistry — unit types " + (Number(metrics.unitTypes) || 0) + ", item types " + (Number(metrics.itemTypes) || 0) +
