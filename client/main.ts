@@ -46,13 +46,15 @@ function requiredElement<T extends Element>(selector: string): T {
 
 const canvas = requiredElement<HTMLCanvasElement>("#game-canvas");
 
-// Temporary, visible proof that the Modu runtime is wired into this client build.
-const moduRuntimePanel = document.createElement("aside");
-moduRuntimePanel.id = "modu-runtime-proof-r3";
-Object.assign(moduRuntimePanel.style, { position: "fixed", right: "12px", bottom: "68px", zIndex: "99999", maxWidth: "min(390px, calc(100vw - 24px))", maxHeight: "34vh", overflow: "auto", padding: "10px 12px", border: "1px solid #58e6a0", borderRadius: "10px", background: "rgba(6,18,15,.95)", color: "#e8fff0", font: "12px/1.45 ui-monospace, Consolas, monospace", boxShadow: "0 8px 28px rgba(0,0,0,.35)", pointerEvents: "none", whiteSpace: "pre-wrap" });
-moduRuntimePanel.textContent = "MODU MODULAR R3\nWaiting for simulation diagnostics…";
-document.body.appendChild(moduRuntimePanel);
+// R4: reuse the static client bootstrap indicator, which is loaded before this module.
+const moduRuntimePanel = document.getElementById("modu-runtime-proof-r4") as HTMLElement | null;
+if (moduRuntimePanel) {
+  moduRuntimePanel.dataset.clientMain = "loaded";
+  moduRuntimePanel.style.borderColor = "#e9b35a";
+  moduRuntimePanel.textContent = "CLIENT MAIN.TS LOADED\nSIM R3 NOT ACTIVE\nWaiting for simulation diagnostics…";
+}
 function updateModuRuntimeProof(value: unknown): void {
+  if (!moduRuntimePanel) return;
   const state = value as any;
   const diag = state && typeof state === "object" ? state.legacyDiagnostics : undefined;
   if (!diag || diag.moduRuntimeBuildId !== "MODU-MODULAR-R3-2026-12-07") {
