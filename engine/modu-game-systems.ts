@@ -1,3 +1,5 @@
+import { createClassicAttributeState, getClassicEntityDimensions } from "./modu-actor-runtime.js";
+
 /**
  * Modu-compatible runtime models mapped to Pandemic.io's authoritative modd.io state.
  * These are live data structures used by sim.ts, not decoration-only metadata.
@@ -8,7 +10,7 @@ export interface ModuPlayer extends Omit<ModuUnit, "entityKind"> { entityKind: "
 export interface ModuItem { id: string; itemTypeId: string; name: string; slot: number; quantity: number; selected: boolean; }
 export interface ModuInventory { capacity: number; selectedSlot: number; items: ModuItem[]; }
 export type ModuProjectileKind = "scanner" | "vaccine";
-export interface ModuProjectile { id: string; entityKind: "projectile"; projectileTypeId: string; kind: ModuProjectileKind; ownerPlayerId: string; x: number; y: number; vx: number; vy: number; radius: number; maxDistance: number; travelled: number; expiresAt: number; }
+export interface ModuProjectile { id: string; entityKind: "projectile"; projectileTypeId: string; kind: ModuProjectileKind | "legacy"; ownerPlayerId: string; x: number; y: number; vx: number; vy: number; radius: number; width: number; height: number; hitboxWidth: number; hitboxHeight: number; maxDistance: number; travelled: number; expiresAt: number; }
 
 export const MODU_CLASSIC_ITEM_CATALOG = {
   research: { id: "ebDeoOS4sM", name: "Research The Cure", slot: -1, category: "consumable" },
@@ -67,6 +69,9 @@ export function syncModuInventory(inventory: ModuInventory, selectedTool: number
 
 export function createModuProjectile(id: string, ownerPlayerId: string, kind: ModuProjectileKind, x: number, y: number, directionX: number, directionY: number, frame: number): ModuProjectile {
   const definition = MODU_CLASSIC_PROJECTILE_CATALOG[kind];
+  const shape = getClassicEntityDimensions("projectileTypes", definition.id);
+  const width = Math.max(1, shape.hitboxWidth || shape.spriteWidth || definition.radius * 2);
+  const height = Math.max(1, shape.hitboxHeight || shape.spriteHeight || definition.radius * 2);
   const magnitude = Math.max(0.0001, Math.hypot(directionX, directionY));
   return {
     id,
@@ -78,8 +83,21 @@ export function createModuProjectile(id: string, ownerPlayerId: string, kind: Mo
     vx: directionX / magnitude * definition.speed,
     vy: directionY / magnitude * definition.speed,
     radius: definition.radius,
+    width,
+    height,
+    hitboxWidth: width,
+    hitboxHeight: height,
     maxDistance: definition.maxDistance,
     travelled: 0,
     expiresAt: frame + Math.ceil(definition.maxDistance / definition.speed) + 2,
   };
+}
+
+/** Create an original-JSON projectile for legacy scripts without giving it the Scanner/Vaccine effect. */
+export function createModuLegacyProjectile(id: string, ownerPlayerId: string, projectileTypeId: string, x: number, y: number, angle: number, frame: number, force = 0): ModuProjectile {
+  const shape = getClassicEntityDimensions("projectileTypes", projectileTypeId);
+  const width = Math.max(1, shape.hitboxWidth || shape.spriteWidth || 8);
+  const height = Math.max(1, shape.hitboxHeight || shape.spriteHeight || 8);
+  const speed = Math.max(0, force);
+  return { id, entityKind: "projectile", projectileTypeId, kind: "legacy", ownerPlayerId, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, radius: Math.min(width, height) / 2, width, height, hitboxWidth: width, hitboxHeight: height, maxDistance: Math.max(width, height) * 8, travelled: 0, expiresAt: frame + 20 };
 }
