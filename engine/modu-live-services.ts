@@ -1,93 +1,146 @@
-/* Public adapter used by sim.ts to connect modular Modu services to the live game. */
-import { createModuLiveWorld, syncModuLiveWorld, type LiveSimState, type ModuLiveWorldRuntime } from "./modu-live-world.js";
-import { createModuLiveProtocol, recordModuInputs, prepareModuSnapshot, type ModuLiveProtocolRuntime } from "./modu-live-protocol.js";
-import type { LiveRecord } from "./modu-live-world.js";
-export const MODU_LIVE_BUILD_ID = "MODU-MODULAR-R2-2026-12-07";
+/* Deterministic, sampled adapter: no state-object WeakMap, no second server/session. */
+import {
+  createModuLiveWorld,
+  syncModuLiveWorld,
+  type LiveSimState,
+  type LiveRecord,
+} from "./modu-live-world.js";
+import {
+  createModuLiveProtocol,
+  recordModuInputs,
+  prepareModuSnapshot,
+} from "./modu-live-protocol.js";
+
+export const MODU_LIVE_BUILD_ID = "MODU-MODULAR-R3-2026-12-07";
+const SAMPLE_EVERY_FRAMES = 20;
 const ACTIVE_MODULES = [
   "Clock", "GameMode", "GameMigrator", "EntityTypeRegistry", "EventEmitter", "ScriptAPI",
-  "Entity", "Unit", "Player", "Item", "Projectile", "Prop", "Region", "Sensor", "Inventory", "AbilityManager", "CombatSystem",
-  "Map2d", "Vec2", "Vec3", "Rect", "Polygon", "Matrix2d", "CoordinateUtils",
-  "InputBuffer", "WorldSnapshot", "DeltaCompressor", "InterestManagement", "Network Protocol MessageType",
-  "encodeTransform/decodeTransform", "buildEntityCreatePayload/mergeStatsUpdate", "CollisionFilter",
-  "TriggerManager", "ConditionEvaluator", "VariableStore", "AttributeManager", "AIComponent", "TileMap", "Pathfinding", "modu-game-systems"
+  "Entity", "Unit", "Player", "Item", "Projectile", "Prop", "Region", "Sensor",
+  "Inventory", "AbilityManager", "CombatSystem", "Map2d", "Vec2", "Vec3", "Rect",
+  "Polygon", "Matrix2d", "CoordinateUtils", "InputBuffer", "WorldSnapshot",
+  "DeltaCompressor", "InterestManagement", "Network Protocol MessageType",
+  "encodeTransform/decodeTransform", "buildEntityCreatePayload/mergeStatsUpdate",
+  "CollisionFilter", "TriggerManager", "ConditionEvaluator", "VariableStore",
+  "AttributeManager", "AIComponent", "TileMap", "Pathfinding", "modu-game-systems"
 ];
 const AVAILABLE_BUT_NOT_STARTED = [
-  "Engine/LocalGameSession/InMemoryTransport: starting this would create a second session/network beside modd.io",
-  "PhysicsWorld3d/RigidBody3d/MapPhysics3d: Rapier 3D is not the physics backend for this 2D game",
-  "Serializer: MessagePack dependency is not declared by the project",
-  "ScriptEngine/ActionRunner: a second interpreter could execute the same classic blocks twice",
-  "Sandbox/JsonCompat: generated code/eval is not executed inside the modd.io security sandbox",
-  "GameLoader: depends on the Engine singleton, which must not become a second room authority",
-  "GameDenormalizer: the supplied game data is classic 2D and must not be scaled as a 3D export",
-  "TimeSynchronizer: no matching transport ping/pong pair is exposed by this game adapter",
-  "PhysicsActionQueue: no separate Rapier world is started; existing 2D physics remains authoritative"
+  "Engine/LocalGameSession/InMemoryTransport: would create a second session/network beside modd.io",
+  "PhysicsWorld3d/RigidBody3d/MapPhysics3d: Rapier 3D does not replace this game's 2D physics",
+  "Serializer: MessagePack package is not declared in the game bundle",
+  "ScriptEngine/ActionRunner: a second interpreter could execute classic blocks twice",
+  "Sandbox/JsonCompat: Function/eval-based execution is forbidden in the modd.io simulation sandbox",
+  "GameLoader: tied to the separate Engine singleton and not the room's source of truth",
+  "GameDenormalizer: applies to 3D-export data, not the supplied 2D JSON",
+  "TimeSynchronizer: the active game transport does not expose its matching ping/pong pair",
+  "PhysicsActionQueue: there is no separate Rapier world; classic-physics.ts stays authoritative"
 ];
-interface RuntimePair { world: ModuLiveWorldRuntime; protocol: ModuLiveProtocolRuntime; }
-const runtimes = new WeakMap<object, RuntimePair>();
-const initializationErrors = new WeakMap<object, string>();
-export function initializeModuLiveServices(state: unknown, wallRows: readonly string[], tileSize: number, cols: number, rows: number, frame = 0): void {
+
+/** Initialization only writes plain serializable data. Runtime objects are never keyed by state identity. */
+export function initializeModuLiveServices(
+  state: unknown,
+  _wallRows: readonly string[],
+  _tileSize: number,
+  _cols: number,
+  _rows: number,
+  _frame = 0,
+): void {
   const live = state as LiveSimState;
-  try {
-    const world = createModuLiveWorld(live, wallRows, tileSize, cols, rows, frame);
-    const protocol = createModuLiveProtocol(frame);
-    const pair = { world, protocol };
-    runtimes.set(live as object, pair);
-    initializationErrors.delete(live as object);
-    recordModuInputs(protocol, live, frame, world.metrics);
-    prepareModuSnapshot(protocol, world, live, frame);
-  } catch (error) {
-    initializationErrors.set(live as object, String(error));
-    live.legacyDiagnostics = { ...(live.legacyDiagnostics ?? {}), moduRuntimeBuildId: MODU_LIVE_BUILD_ID, moduRuntimeStatus: "initialization-error", moduRuntimeError: String(error), activeModuModules: ACTIVE_MODULES, availableButNotStarted: AVAILABLE_BUT_NOT_STARTED };
-  }
-}
-export function stepModuLiveServices(state: unknown, frame: number): void {
-  const live = state as LiveSimState;
-  const pair = runtimes.get(live as object);
-  if (!pair) return;
-  try {
-    syncModuLiveWorld(pair.world, live, frame, 64);
-    recordModuInputs(pair.protocol, live, frame, pair.world.metrics);
-    prepareModuSnapshot(pair.protocol, pair.world, live, frame);
-  } catch (error) {
-    pair.world.metrics.modelErrors++;
-    pair.world.events.emit("runtime.error", String(error));
-    pair.world.metrics.lastError = String(error).slice(0, 180);
-  }
-}
-export function getModuLiveServiceDiagnostics(state: unknown): LiveRecord {
-  const live = state as LiveSimState;
-  const pair = runtimes.get(live as object);
-  const initError = initializationErrors.get(live as object);
-  if (!pair) return {
+  live.moduLiveDiagnostics = {
     moduRuntimeBuildId: MODU_LIVE_BUILD_ID,
-    moduRuntimeStatus: initError ? "initialization-error" : "not-initialized",
-    ...(initError ? { moduRuntimeError: initError } : {}),
-    activeModuModules: ACTIVE_MODULES,
-    availableButNotStarted: AVAILABLE_BUT_NOT_STARTED
-  };
-  const { world, protocol } = pair;
-  return {
-    moduRuntimeBuildId: MODU_LIVE_BUILD_ID,
-    moduRuntimeStatus: world.mode.isMultiplayer ? "active" : "mode-mismatch",
+    moduRuntimeStatus: "waiting-for-sample",
     activeModuModules: ACTIVE_MODULES,
     availableButNotStarted: AVAILABLE_BUT_NOT_STARTED,
-    liveModuleMetrics: { ...world.metrics },
-    migratedCategories: world.migratedCategories,
-    migratedScriptCount: world.migratedScriptCount,
-    entityModelCount: world.models.size,
-    mapGridWidth: world.grid.width,
-    mapGridHeight: world.grid.height,
-    mapBounds: { width: world.mapRect.width, height: world.mapRect.height },
-    activeAbilityManagers: world.abilities.size,
-    activeInventories: world.inventories.size,
-    activeSensors: world.sensors.size,
-    activeRegions: world.sterileRegions.size,
-    inputBufferCapacity: 120,
-    snapshotIntervalFrames: 20,
-    tickRate: world.clock.tickRate,
+    samplingEveryFrames: SAMPLE_EVERY_FRAMES,
+    stateIdentityCache: false,
     authoritativeNetwork: "modd.io sim.ts",
-    localSessionStarted: false,
-    physics3dStarted: false,
-    protocolSnapshotReady: protocol.lastSnapshotFrame >= 0
+  };
+}
+
+/**
+ * Build a temporary Modu model/protocol view once per second. The view is derived
+ * only from the authoritative plain-data state; it cannot go stale on rollback,
+ * and it never adds a second simulation or changes game-rule state.
+ */
+export function stepModuLiveServices(
+  state: unknown,
+  frame: number,
+  wallRows: readonly string[],
+  tileSize: number,
+  cols: number,
+  rows: number,
+): void {
+  if (frame % SAMPLE_EVERY_FRAMES !== 0) return;
+  const live = state as LiveSimState;
+  try {
+    const baseFrame = Math.max(0, frame - 1);
+    const world = createModuLiveWorld(live, wallRows, tileSize, cols, rows, baseFrame);
+    // Advance the 20 Hz clock and its event API by exactly one second per sample.
+    syncModuLiveWorld(world, live, frame, tileSize);
+    world.clock.step(950);
+    world.scriptApi.update(950);
+    world.metrics.tick = frame;
+    world.metrics.clockElapsedMs = world.clock.elapsed;
+
+    const protocol = createModuLiveProtocol(frame);
+    recordModuInputs(protocol, live, frame, world.metrics);
+    prepareModuSnapshot(protocol, world, live, frame);
+
+    live.moduLiveDiagnostics = {
+      moduRuntimeBuildId: MODU_LIVE_BUILD_ID,
+      moduRuntimeStatus: world.mode.isMultiplayer ? "active" : "mode-mismatch",
+      activeModuModules: ACTIVE_MODULES,
+      availableButNotStarted: AVAILABLE_BUT_NOT_STARTED,
+      samplingEveryFrames: SAMPLE_EVERY_FRAMES,
+      diagnosticFrame: frame,
+      liveModuleMetrics: { ...world.metrics },
+      migratedCategories: world.migratedCategories.slice(),
+      migratedScriptCount: world.migratedScriptCount,
+      entityModelCount: world.models.size,
+      mapGridWidth: world.grid.width,
+      mapGridHeight: world.grid.height,
+      mapBounds: { width: world.mapRect.width, height: world.mapRect.height },
+      activeAbilityManagers: world.abilities.size,
+      activeInventories: world.inventories.size,
+      activeSensors: world.sensors.size,
+      activeRegions: world.sterileRegions.size,
+      inputBufferCapacity: 120,
+      snapshotIntervalFrames: SAMPLE_EVERY_FRAMES,
+      tickRate: world.clock.tickRate,
+      authoritativeNetwork: "modd.io sim.ts",
+      localSessionStarted: false,
+      physics3dStarted: false,
+      protocolSnapshotReady: protocol.lastSnapshotFrame >= 0,
+      runtimeCache: "none; rebuilt from state for deterministic replay",
+    };
+  } catch (_error) {
+    // Keep error output stable between JS engines; never serialize engine-specific stacks.
+    live.moduLiveDiagnostics = {
+      moduRuntimeBuildId: MODU_LIVE_BUILD_ID,
+      moduRuntimeStatus: "module-adapter-error",
+      moduRuntimeErrorCode: "MODULE_ADAPTER_FAILED",
+      activeModuModules: ACTIVE_MODULES,
+      availableButNotStarted: AVAILABLE_BUT_NOT_STARTED,
+      samplingEveryFrames: SAMPLE_EVERY_FRAMES,
+      diagnosticFrame: frame,
+      authoritativeNetwork: "modd.io sim.ts",
+      localSessionStarted: false,
+      physics3dStarted: false,
+    };
+  }
+}
+
+/** Return diagnostics stored in the current serializable state, not a WeakMap keyed by object identity. */
+export function getModuLiveServiceDiagnostics(state: unknown): LiveRecord {
+  const live = state as LiveSimState;
+  const diag = live.moduLiveDiagnostics;
+  if (diag && typeof diag === "object") return diag as LiveRecord;
+  return {
+    moduRuntimeBuildId: MODU_LIVE_BUILD_ID,
+    moduRuntimeStatus: "waiting-for-sample",
+    activeModuModules: ACTIVE_MODULES,
+    availableButNotStarted: AVAILABLE_BUT_NOT_STARTED,
+    samplingEveryFrames: SAMPLE_EVERY_FRAMES,
+    stateIdentityCache: false,
+    authoritativeNetwork: "modd.io sim.ts",
   };
 }
