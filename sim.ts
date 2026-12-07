@@ -484,7 +484,7 @@ const moduRuntime = createModuEngineRuntime<PandemicState>({
 
 export default defineSim({
   name: "pandemic-io",
-  version: "3",
+  version: "4",
   tickRate: 20,
   maxPlayers: 32,
   input: {
@@ -804,7 +804,7 @@ export default defineSim({
 
     updateCounts(state);
     if (frame % 20 === 0) moduRuntime.emitTrigger("secondTick", { state, frame });
-    stepModuLiveServices(state, frame);
+    stepModuLiveServices(state, frame, WALL_ROWS, TILE, MAP_COLS, MAP_ROWS);
     if (frame % 20 === 0) state.legacyDiagnostics = {
       ...moduRuntime.getInterpreterDiagnostics(state),
       ...getModuLiveServiceDiagnostics(state)

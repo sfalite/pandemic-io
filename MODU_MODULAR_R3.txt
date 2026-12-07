@@ -1,0 +1,7 @@
+Pandemic.io — Modu Security Fix R3
+Build: MODU-MODULAR-R3-2026-12-07
+Files: sim.ts, client/main.ts, engine/modu-live-services.ts, engine/modu-vendor/engine/core/ecs/Entity.ts, engine/MODU_MODULE_USAGE.md, MODU_MODULAR_R3.txt
+
+Fixes: remove WeakMap(state identity) from active live-service adapter; sample mirror/protocol modules once per second; deterministic Entity IDs without Math.random; bump sim version to 4; update client proof panel to R3.
+
+The official modules remain individual source files. This is not an SDK/security-check pass claim.
