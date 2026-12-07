@@ -9,3 +9,12 @@ A published modd.io SDK game has to use its deterministic `sim.ts` as the room's
 For that reason, this package uses the modd.io SDK for networking and authoritative gameplay, and a Modu-compatible migration/model bridge for the classic data. This is an intentional compatibility boundary, not a claim that the entire Modu Engine runtime is bundled here. A full Modu renderer/server replacement would need a supported platform integration point from modd.io, not an extra client websocket.
 
 The complete original JSON remains unmodified in `assets/classic/pandemic-io-original.json` so future migration work can map more of its 54 Taro scripts one by one.
+
+## Active Modu-compatible integration (generated v3)
+
+- `engine/classic-legacy-data.ts` contains the useful original JSON data tables and all 54 legacy script trees, while the large Tiled map stays in the existing map module.
+- `engine/modu-engine-runtime.ts` indexes the original script triggers in stable order and dispatches supported native gameplay ports. The active `gameStart`, `playerJoinsGame`, `playerLeavesGame`, `frameTick`, and `secondTick` hooks now pass through this runtime.
+- The player–civilian contact solver treats the mouse-aimed player body as an oriented rectangle and resolves overlap with living NPCs without moving actors through wall tiles. The renderer rotates the player's sprite from the same aim value.
+- The original action trees are preserved in the Modu manifest. Not every legacy UI, admin, chat, or Taro action block has a native port; unsupported blocks remain explicitly marked instead of being falsely reported as executed.
+
+The modd.io SDK remains the room authority and renderer host. The independent Modu Engine server/network/renderer is not started in the same room because that would create competing simulation authorities.
