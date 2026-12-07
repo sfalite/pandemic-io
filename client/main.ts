@@ -3,6 +3,7 @@ import { CLASSIC_MAP } from "./classic-map.js";
 import { WALL_ROWS } from "./collision-grid.js";
 import { CLASSIC_MEDIA } from "./classic-media.js";
 import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
+import { MODU_RUNTIME_MANIFEST } from "./modu-engine-bridge.js";
 
 type Player = {
   id: string; name: string; x: number; y: number; move: [number, number]; aim: number; tool: number;
@@ -32,6 +33,7 @@ const WORLD_HEIGHT = MAP_ROWS * TILE;
 const TOOLS = ["Scanner", "Vaccine", "Cleaner", "Blower", "Baseball Bat"];
 const PLAYER_SKIN_URL = "../assets/classic/media/player.png";
 const CIVILIAN_SKIN_URL = "../assets/classic/media/civilian.png";
+const MODU_SPRITES = Object.fromEntries(MODU_RUNTIME_MANIFEST.assets.images.map(asset => [asset.key, asset.url]));
 const TILESET_DATA = CLASSIC_MAP.tilesets[0];
 
 function requiredElement<T extends Element>(selector: string): T {
@@ -68,16 +70,22 @@ const keys = controls(canvas, { buttons: [
   { key: "m", label: "Mask" }, { key: "r", label: "Research" }
 ] });
 
-function loadImage(url: string): HTMLImageElement {
+function loadImage(url: string, fallbackUrl?: string): HTMLImageElement {
   const img = new Image();
   img.decoding = "async";
-  img.onerror = () => { /* drawTile/drawCharacter provide canvas fallbacks if a local asset is missing. */ };
+  let fallbackApplied = false;
+  img.onerror = () => {
+    if (fallbackUrl && !fallbackApplied && img.src !== fallbackUrl) {
+      fallbackApplied = true;
+      img.src = fallbackUrl;
+    }
+  };
   if (url) img.src = url;
   return img;
 }
 const tilesImage = loadImage("../assets/classic/media/tilesheet.png");
-const playerImage = loadImage(PLAYER_SKIN_URL);
-const civilianImage = loadImage(CIVILIAN_SKIN_URL);
+const playerImage = loadImage(PLAYER_SKIN_URL, MODU_SPRITES.player);
+const civilianImage = loadImage(CIVILIAN_SKIN_URL, MODU_SPRITES.civilian);
 
 // Local, same-origin audio files avoid the modd.io Content Security Policy blocking external media.
 // The online original URLs remain in the archived manifest only; these bundled WAV files are local substitutes.
@@ -365,7 +373,7 @@ function drawCity(ctx: CanvasRenderingContext2D, debris?: Debris[]): void {
     else if (layer.type === "objectgroup") drawObjectLayer(ctx, layer, bounds);
   }
 }
-function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img: HTMLImageElement, size: number, fallbackColor: string, isDead = false, spriteWidth = size, spriteHeight = size * 1.12): void {
+function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img: HTMLImageElement, size: number, fallbackColor: string, isDead = false, spriteWidth = size, spriteHeight = size * 1.12, rotation = 0): void {
   if (isDead) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(-.18);
     ctx.fillStyle = "#141916"; ctx.fillRect(-size * .52, -size * .17, size * 1.05, size * .36);
@@ -375,7 +383,12 @@ function drawCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, img:
   ctx.fillStyle = "#07100baa";
   ctx.beginPath(); ctx.ellipse(x + 2, y + size * .18, size * .43, size * .26, 0, 0, Math.PI * 2); ctx.fill();
   if (img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, x - spriteWidth / 2, y - spriteHeight * 0.62, spriteWidth, spriteHeight);
+    ctx.save();
+    const spriteTop = y - spriteHeight * 0.62;
+    ctx.translate(x, spriteTop + spriteHeight / 2);
+    ctx.rotate(rotation);
+    ctx.drawImage(img, -spriteWidth / 2, -spriteHeight / 2, spriteWidth, spriteHeight);
+    ctx.restore();
   } else {
     ctx.fillStyle = fallbackColor;
     ctx.beginPath(); ctx.arc(x, y - size * .24, size * .22, 0, Math.PI * 2); ctx.fill();
@@ -422,7 +435,7 @@ function drawWorldEntities(ctx: CanvasRenderingContext2D, state: GameState): voi
     if (p.infected) {
       ctx.fillStyle = "#ff5e6a2b"; ctx.beginPath(); ctx.arc(p.x, p.y, 36, 0, Math.PI * 2); ctx.fill();
     }
-    drawCharacter(ctx, p.x, p.y, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height);
+    drawCharacter(ctx, p.x, p.y, playerImage, 38, isMe ? "#54d9a0" : "#b3a3e8", false, CLASSIC_ENTITY_DATA.entities.player.dimensions.width, CLASSIC_ENTITY_DATA.entities.player.dimensions.height, (p.aim / 65535) * Math.PI * 2 + Math.PI / 2);
     ctx.strokeStyle = isMe ? "#d6ffe9" : "#b7a5ef"; ctx.lineWidth = isMe ? 3 : 1.5;
     ctx.beginPath(); ctx.arc(p.x, p.y - 2, 23, 0, Math.PI * 2); ctx.stroke();
     const aim = p.aim / 65535 * Math.PI * 2;

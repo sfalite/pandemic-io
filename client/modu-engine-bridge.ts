@@ -1,4 +1,5 @@
 import { CLASSIC_MAP } from "./classic-map.js";
+import { CLASSIC_LEGACY_DATA } from "../engine/classic-legacy-data.js";
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
 import { CLASSIC_PHYSICS_METADATA, CLASSIC_SCRIPT_MIGRATION_SUMMARY, CLASSIC_SCRIPT_REGISTRY } from "./classic-script-registry.js";
 
@@ -24,7 +25,7 @@ export interface ModuCompatibleGameData {
     playerTypes: Record<string, unknown>;
     propTypes: Record<string, unknown>;
   };
-  scripts: Record<string, { name: string; triggers: string[]; actions: unknown[]; migrationStatus?: string; nativeImplementation?: string | null }>;
+  scripts: Record<string, { name: string; triggers: string[]; actions: unknown[]; conditions?: unknown[]; order?: number; migrationStatus?: string; nativeImplementation?: string | null }>;
   variables: Record<string, { value: unknown; type: string }>;
   abilities: Record<string, unknown>;
   attributes: Record<string, unknown>;
@@ -116,7 +117,9 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
     return [script.id, {
       name: script.name,
       triggers: [...script.triggers],
-      actions: [],
+      actions: Array.isArray((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.actions) ? (CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id].actions : [],
+      conditions: Array.isArray((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.conditions) ? (CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id].conditions : [],
+      order: Number((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.order ?? 0),
       migrationStatus: migration?.status ?? "not-ported",
       nativeImplementation: migration?.implementation ?? null,
     }];
@@ -148,6 +151,7 @@ function buildRuntimeManifest(): ModuCompatibleGameData {
 }
 
 export const MODU_RUNTIME_MANIFEST = buildRuntimeManifest();
+export const MODU_FULL_LEGACY_DATA = CLASSIC_LEGACY_DATA;
 export const MODU_ORIGINAL_SCRIPT_COUNT = CLASSIC_REFERENCE.scriptCount;
 
 export const MODU_CLASSIC_SCRIPT_REGISTRY = CLASSIC_SCRIPT_REGISTRY;

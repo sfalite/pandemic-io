@@ -1,4 +1,5 @@
 import { CLASSIC_REFERENCE } from "./classic-reference.js";
+import { CLASSIC_LEGACY_DATA } from "../engine/classic-legacy-data.js";
 import { CLASSIC_ENTITY_DATA } from "../classic-entity-data.js";
 
 /**
@@ -23,6 +24,15 @@ const NATIVE_PORTS_BY_NAME: Record<string, { status: "ported" | "partially-porte
   "spawn civilians": { status: "partially-ported", implementation: "civilian spawn loop in init" },
 };
 
+function countLegacyBlocks(value: unknown): number {
+  if (Array.isArray(value)) return value.reduce((total, item) => total + countLegacyBlocks(item), 0);
+  if (!value || typeof value !== "object") return 0;
+  const record = value as Record<string, unknown>;
+  let total = typeof record.type === "string" ? 1 : 0;
+  for (const [key, item] of Object.entries(record)) { if (key !== "type") total += countLegacyBlocks(item); }
+  return total;
+}
+
 export const CLASSIC_SCRIPT_REGISTRY = CLASSIC_REFERENCE.scripts.map((script) => {
   const native = NATIVE_PORTS[script.id] ?? NATIVE_PORTS_BY_NAME[script.name];
   return {
@@ -31,11 +41,15 @@ export const CLASSIC_SCRIPT_REGISTRY = CLASSIC_REFERENCE.scripts.map((script) =>
     triggers: [...script.triggers],
     status: native?.status ?? "not-ported",
     implementation: native?.implementation ?? null,
+    legacyActionBlockCount: countLegacyBlocks((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.actions),
+    legacyConditionBlockCount: countLegacyBlocks((CLASSIC_LEGACY_DATA.scripts as Record<string, any>)[script.id]?.conditions),
   };
 });
 
 export const CLASSIC_SCRIPT_MIGRATION_SUMMARY = {
-  originalScriptDefinitionCount: CLASSIC_REFERENCE.scriptCount,
+  originalScriptDefinitionCount: Object.keys(CLASSIC_LEGACY_DATA.scripts).length,
+  legacyBlockCount: Object.values(CLASSIC_LEGACY_DATA.scripts as Record<string, any>).reduce((total, script) => total + countLegacyBlocks(script?.actions) + countLegacyBlocks(script?.conditions), 0),
+  nativeEventDispatch: true,
   nativePortCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "ported").length,
   partiallyPortedCount: Object.values(NATIVE_PORTS).filter((entry) => entry.status === "partially-ported").length,
   legacyDslInterpreter: false,
