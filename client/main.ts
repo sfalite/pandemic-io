@@ -45,6 +45,34 @@ function requiredElement<T extends Element>(selector: string): T {
 }
 
 const canvas = requiredElement<HTMLCanvasElement>("#game-canvas");
+
+// Temporary, visible proof that the Modu runtime is wired into this client build.
+const moduRuntimePanel = document.createElement("aside");
+moduRuntimePanel.id = "modu-runtime-proof-r1";
+Object.assign(moduRuntimePanel.style, {
+  position: "fixed", right: "12px", bottom: "68px", zIndex: "99999", maxWidth: "min(360px, calc(100vw - 24px))",
+  maxHeight: "30vh", overflow: "auto", padding: "9px 11px", border: "1px solid #58e6a0", borderRadius: "10px",
+  background: "rgba(6,18,15,.94)", color: "#e8fff0", font: "12px/1.45 ui-monospace, Consolas, monospace",
+  boxShadow: "0 8px 28px rgba(0,0,0,.35)", pointerEvents: "none", whiteSpace: "pre-wrap"
+});
+moduRuntimePanel.textContent = "MODU RUNTIME R1\nWaiting for authoritative simulation diagnostics…";
+document.body.appendChild(moduRuntimePanel);
+function updateModuRuntimeProof(value: unknown): void {
+  const state = value as any;
+  const diag = state && typeof state === "object" ? state.legacyDiagnostics : undefined;
+  if (!diag || diag.moduRuntimeBuildId !== "MODU-ACTIVE-RUNTIME-R1-2026-12-07") {
+    moduRuntimePanel.textContent = "MODU RUNTIME R1\nCLIENT PATCH LOADED\nSIM DIAGNOSTICS NOT RECEIVED\nThe published sim.ts is stale or hasn't emitted diagnostics yet.";
+    moduRuntimePanel.style.borderColor = "#e9b35a";
+    return;
+  }
+  const sum = (record: unknown) => Object.values(record && typeof record === "object" ? record as Record<string, unknown> : {}).reduce((total, value) => total + Math.max(0, Number(value) || 0), 0);
+  const modules = Array.isArray(diag.activeModuModules) ? diag.activeModuModules : [];
+  moduRuntimePanel.style.borderColor = "#58e6a0";
+  moduRuntimePanel.textContent = "MODU RUNTIME: ACTIVE\nBuild: MODU-ACTIVE-RUNTIME-R1-2026-12-07\nScripts executed: " + (Number(diag.executedScripts) || 0) +
+    "\nAction blocks: " + (Number(diag.executedActionBlocks) || 0) + "\nTriggers: " + (Number(diag.triggersFired) || 0) +
+    "\nUnsupported actions/functions: " + (sum(diag.unsupportedActionTypes) + sum(diag.unsupportedFunctionTypes)) +
+    "\nConnected modules: " + modules.join(", ");
+}
 const status = requiredElement<HTMLDivElement>("#status");
 const statusDot = requiredElement<HTMLDivElement>("#status-dot");
 const playerCount = requiredElement<HTMLSpanElement>("#player-count");
@@ -642,6 +670,7 @@ async function startGame(): Promise<void> {
       // Validate it before calling mergeSelf or reading players/round, otherwise the same
       // transient frame throws repeatedly and the game's security check reports many errors.
       const current = state as unknown;
+      updateModuRuntimeProof(current);
       if (!isUsableGameState(current)) {
         latestPlayer = null;
         statusDot.classList.remove("live");
