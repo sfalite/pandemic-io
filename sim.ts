@@ -2,6 +2,8 @@ import { defineSim } from "@moddio/sim";
 import { createClassicDebris, resolveCircleAgainstDebris, resolvePlayerCivilianCollisions, stepClassicDebris } from "./classic-physics.js";
 import { createModuEngineRuntime } from "./engine/modu-engine-runtime.js";
 import type { ClassicDebrisBody } from "./classic-physics.js";
+import { createModuInventory, syncModuInventory, createModuProjectile } from "./engine/modu-game-systems.js";
+import type { ModuInventory, ModuProjectile } from "./engine/modu-game-systems.js";
 // Inlined original wall-layer mask so the room bundle has no extra module import.
 const WALL_ROWS = ["1111111111111111111111111111111111111111111111111111111111111","1000000000000000000000000000000000000000000000100000000000001","1000000000000000000000000000000000000000000001100000000000001","1000000000000000000000000000000000000000000001010000000000001","1000001111111111011000111110111100000000000001000011111100001","1000000000000001010000100000000100000000000001000010000100001","1000000000000001100010100000000100000000000001000010000100001","1000000000000001110110100000000100000000000001000010000100001","1000000001000001010100100000000100000000000001000010000000001","1000000001000111000000100000000100000000000001000010000100001","1000000001111100000000111110000100000000000001000011111100001","1000000000000000000000100010000100000000000001000000000000001","1001111111000011111001100010110100000000000001000000000000001","1001000001111110001000100010100100000000000001000000000000001","1001000000000000001000100010100100000000000001000000000000001","1001000000000010001000101110100100000000000001000000000000001","1001000001000011111000100000111100000000000011000000000000001","1001000011000010000000100000010000000000000001000000000000001","1001111110000010000000000000010000000000000001000000000000001","1001000010000000000000000000010000000000000001000000000000001","1001000010000000000000100000010000000000000001000000000000001","1001000000000000000000100000010000000000000001000000000000001","1001110011001111001111111100010000000000000001000000000000001","1001000010000010000001000100010000000000000011010000000000001","1001000010000010000001000110110000000000000001010000000000001","1001000010000010000001000000000000000000000001100000000000001","1001000010000010000001000000000000000000000000110000000000001","1001111110000010000001000000000000000000000000100000000000001","1000000000000011111111000000000000000000000000100000000000001","1000000000000000000000000000000000000000000000100000000000001","1000000000000000000000000000000000000000000011110000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000000000000000000001","1000000000000000000000000000000000000000000011110000111011101","1000000000000000000000000000000000000000000001100000100000101","1000000000000000000000000000000000000000000001100000100000101","1000000000000000000000000011111100000000000000100000101110101","1000000000011001111111000010000100000000000000100000100100101","1000000000010000100001110011000100000000000000100000100100101","1000011101110000100000010001000100000000000000100000100100101","1000010000000000100000010001101100000000000000100000111111101","1000010000000000100000010000001000000000000010100000000000001","1000010000010000111100111110001000000000000001000000000000001","1000010000010000000000000010000000000000000001000000000000001","1000011111110111110011110010000000000000000001000000000000001","1000000010000100100001000010000000000000000001000000000000001","1000000000110000100001000000000000000000000001000000000000001","1000000000100000100001000010000110111011000101000000000000001","1000000010100000100001000010001001000100100011110000000000001","1000000010100000100001000010001100000010100000010000000000001","1000000011111111111111111110000001000000100001010000000000001","1000000000000000000000000000000000110000100001000000000000001","1000000000000000000000000000000000001111000001110000000000001","1000000000000000000000000000000000000000000000010000000000001","1111111111111111111111111111111111111111111111111111111111111"] as const;
 
@@ -36,6 +38,9 @@ interface Vec2 { x: number; y: number }
 interface PlayerState {
   id: string;
   name: string;
+  unitTypeId: string;
+  rotation: number;
+  inventory: ModuInventory;
   x: number;
   y: number;
   move: [number, number];
@@ -61,6 +66,8 @@ interface PlayerState {
 }
 interface CivilianState {
   id: string;
+  unitTypeId: string;
+  rotation: number;
   x: number;
   y: number;
   infected: boolean;
@@ -84,6 +91,7 @@ interface PandemicState {
   players: Record<string, PlayerState>;
   civilians: Record<string, CivilianState>;
   debris: ClassicDebrisBody[];
+  projectiles: ModuProjectile[];
   sterileZones: SterileZone[];
   pulses: Pulse[];
   nextEffectId: number;
@@ -212,6 +220,7 @@ function cureCivilian(state: PandemicState, c: CivilianState, player: PlayerStat
 }
 
 function useSelectedTool(state: PandemicState, player: PlayerState, frame: number): void {
+  moduRuntime.emitTrigger("unitUsesItem", { state, playerId: player.id, frame });
   if (player.tool === TOOL_BAT) {
     const target = nearestCivilian(state, player, 92);
     if (target) {
@@ -223,15 +232,13 @@ function useSelectedTool(state: PandemicState, player: PlayerState, frame: numbe
       target.pushUntil = frame + 16;
       addPulse(state, "bat", target.x, target.y, 50, frame, 16);
       setMessage(state, "Baseball Bat: target pushed back", frame, 55);
+      moduRuntime.emitTrigger("unitAttacksUnit", { state, playerId: player.id, frame });
     }
     return;
   }
 
   if (player.tool === TOOL_CLEANER) {
-    if (player.cleanerCharges <= 0) {
-      setMessage(state, "Cleaner empty — switch tools", frame, 70);
-      return;
-    }
+    if (player.cleanerCharges <= 0) { setMessage(state, "Cleaner empty — switch tools", frame, 70); return; }
     const aim = getAimVector(player);
     const x = Math.max(20, Math.min(WORLD_WIDTH - 20, player.x + aim.x * 170));
     const y = Math.max(20, Math.min(WORLD_HEIGHT - 20, player.y + aim.y * 170));
@@ -240,14 +247,12 @@ function useSelectedTool(state: PandemicState, player: PlayerState, frame: numbe
     player.cleanerCharges--;
     addPulse(state, "clean", x, y, 155, frame, 30);
     setMessage(state, "Sterile zone deployed — spread reduced here", frame, 100);
+    syncModuInventory(player.inventory, player.tool, player.doses, player.cleanerCharges, player.blowerCharges);
     return;
   }
 
   if (player.tool === TOOL_BLOWER) {
-    if (player.blowerCharges <= 0) {
-      setMessage(state, "Blower empty — switch tools", frame, 70);
-      return;
-    }
+    if (player.blowerCharges <= 0) { setMessage(state, "Blower empty — switch tools", frame, 70); return; }
     const aim = getAimVector(player);
     const cx = player.x + aim.x * 150;
     const cy = player.y + aim.y * 150;
@@ -265,43 +270,76 @@ function useSelectedTool(state: PandemicState, player: PlayerState, frame: numbe
     }
     player.blowerCharges--;
     addPulse(state, "air", cx, cy, 190, frame, 24);
-    setMessage(state, `Blower: moved ${pushed} civilians away`, frame, 80);
+    setMessage(state, "Blower: moved " + pushed + " civilians away", frame, 80);
+    syncModuInventory(player.inventory, player.tool, player.doses, player.cleanerCharges, player.blowerCharges);
     return;
   }
 
-  const target = findAimedCivilian(state, player, player.tool === TOOL_SCAN ? 430 : 360);
+  const aim = getAimVector(player);
   if (player.tool === TOOL_SCAN) {
-    if (!target) {
-      const aim = getAimVector(player);
-      addPulse(state, "scan", player.x + aim.x * 220, player.y + aim.y * 220, 92, frame, 24);
-      setMessage(state, "Scanner pulse sent — aim at a civilian", frame, 70);
-      return;
-    }
-    target.scannedUntil = frame + 180;
-    player.scans++;
-    addPulse(state, target.infected ? "scan-infected" : "scan-clear", target.x, target.y, 68, frame, 28);
-    setMessage(state, target.infected ? `POSITIVE: ${target.id} is infected` : `NEGATIVE: ${target.id}`, frame, 100);
+    state.projectiles.push(createModuProjectile("projectile-" + state.nextEffectId++, player.id, "scanner", player.x + aim.x * 24, player.y + aim.y * 24, aim.x, aim.y, frame));
+    setMessage(state, "Scanner projectile launched", frame, 45);
     return;
   }
-
   if (player.tool === TOOL_VACCINE) {
-    if (player.doses <= 0) {
-      setMessage(state, "No vaccine doses left — press R to research the cure", frame, 100);
-      return;
-    }
-    if (!target) {
-      setMessage(state, "Vaccine shot missed — aim closer to a civilian", frame, 65);
-      return;
-    }
-    if (!target.infected) {
-      target.scannedUntil = frame + 90;
-      addPulse(state, "scan-clear", target.x, target.y, 54, frame, 22);
-      setMessage(state, "Target is not infected — dose preserved", frame, 80);
-      return;
-    }
+    if (player.doses <= 0) { setMessage(state, "No vaccine doses left — press R to research the cure", frame, 100); return; }
     player.doses--;
-    cureCivilian(state, target, player, frame);
+    syncModuInventory(player.inventory, player.tool, player.doses, player.cleanerCharges, player.blowerCharges);
+    state.projectiles.push(createModuProjectile("projectile-" + state.nextEffectId++, player.id, "vaccine", player.x + aim.x * 24, player.y + aim.y * 24, aim.x, aim.y, frame));
+    setMessage(state, "Vaccine dart launched", frame, 45);
   }
+}
+
+function stepModuProjectiles(state: PandemicState, frame: number): void {
+  const remaining: ModuProjectile[] = [];
+  const ordered = [...state.projectiles].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  for (const projectile of ordered) {
+    projectile.x += projectile.vx;
+    projectile.y += projectile.vy;
+    projectile.travelled += Math.hypot(projectile.vx, projectile.vy);
+    let target: CivilianState | null = null;
+    for (const civilianId of Object.keys(state.civilians).sort()) {
+      const civilian = state.civilians[civilianId];
+      if (civilian.dead) continue;
+      const dx = civilian.x - projectile.x;
+      const dy = civilian.y - projectile.y;
+      const hitRadius = CIVILIAN_RADIUS + projectile.radius;
+      if (dx * dx + dy * dy <= hitRadius * hitRadius) { target = civilian; break; }
+    }
+    const owner = state.players[projectile.ownerPlayerId];
+    if (target) {
+      if (projectile.kind === "scanner") {
+        target.scannedUntil = frame + 180;
+        if (owner) owner.scans++;
+        addPulse(state, target.infected ? "scan-infected" : "scan-clear", target.x, target.y, 68, frame, 28);
+        setMessage(state, target.infected ? "POSITIVE: " + target.id + " is infected" : "NEGATIVE: " + target.id, frame, 100);
+      } else if (target.infected && !target.dead && owner) {
+        cureCivilian(state, target, owner, frame);
+      } else {
+        target.scannedUntil = frame + 90;
+        if (owner) owner.doses = Math.min(12, owner.doses + 1);
+        addPulse(state, "scan-clear", target.x, target.y, 54, frame, 22);
+        setMessage(state, "Target is not infected — dose preserved", frame, 80);
+      }
+      if (owner) syncModuInventory(owner.inventory, owner.tool, owner.doses, owner.cleanerCharges, owner.blowerCharges);
+      moduRuntime.emitTrigger("unitTouchesProjectile", { state, playerId: projectile.ownerPlayerId, frame });
+      continue;
+    }
+    if (projectile.travelled >= projectile.maxDistance || frame >= projectile.expiresAt || projectile.x < 0 || projectile.y < 0 || projectile.x > WORLD_WIDTH || projectile.y > WORLD_HEIGHT) {
+      if (projectile.kind === "scanner") {
+        addPulse(state, "scan", projectile.x, projectile.y, 64, frame, 20);
+        setMessage(state, "Scanner missed — aim at a civilian", frame, 65);
+      } else if (owner) {
+        owner.doses = Math.min(12, owner.doses + 1);
+        syncModuInventory(owner.inventory, owner.tool, owner.doses, owner.cleanerCharges, owner.blowerCharges);
+        setMessage(state, "Vaccine missed — dose returned", frame, 65);
+      }
+      moduRuntime.emitTrigger("projectileAttributeBecomesZero", { state, playerId: projectile.ownerPlayerId, frame });
+      continue;
+    }
+    remaining.push(projectile);
+  }
+  state.projectiles = remaining;
 }
 
 function updateCounts(state: PandemicState): void {
@@ -334,6 +372,14 @@ const moduRuntime = createModuEngineRuntime<PandemicState>({
     resolvePlayerCivilianCollisions(state.players, state.civilians, isBlocked);
     stepClassicDebris(state.debris, WALL_ROWS, TILE, MAP_COLS, MAP_ROWS);
   },
+  "HrnmB2O6OO": ({ state, playerId }) => {
+    const player = playerId ? state.players[playerId] : undefined;
+    if (player) syncModuInventory(player.inventory, player.tool, player.doses, player.cleanerCharges, player.blowerCharges);
+  },
+  "PjyHxZrDLB": ({ state }) => updateCounts(state),
+  "lDotEjSjD3": ({ state }) => updateCounts(state),
+  "CUZYqJkkRF": ({ state }) => updateCounts(state),
+  "WVBs9bnDrR": ({ state }) => updateCounts(state),
 });
 
 export default defineSim({
@@ -355,7 +401,7 @@ export default defineSim({
       const infected = i < STARTING_INFECTED;
       const dir = DIRECTIONS[ctx.int(DIRECTIONS.length)];
       civilians[id] = {
-        id, x: pos.x, y: pos.y,
+        id, unitTypeId: "e4lOxYfOVw", rotation: Math.atan2(dir[1], dir[0]), x: pos.x, y: pos.y,
         infected, dead: false, recovered: false, immuneUntil: 0,
         illnessTicks: 0, symptomatic: false,
         symptom: ["cough", "sneeze", "fever", "fatigue"][ctx.int(4)],
@@ -377,6 +423,7 @@ export default defineSim({
       players: {} as Record<string, PlayerState>,
       civilians,
       debris: createClassicDebris(),
+      projectiles: [] as ModuProjectile[],
       sterileZones: [] as SterileZone[],
       pulses: [] as Pulse[],
       nextEffectId: 1,
@@ -405,6 +452,7 @@ export default defineSim({
     state.players[id] = {
       id,
       name: info.name || "Responder",
+      unitTypeId: "homie", rotation: 0, inventory: createModuInventory(),
       x: pos.x, y: pos.y,
       move: [0, 0], aim: 0, tool: TOOL_SCAN,
       fire: false, cureTap: false, lastCureTap: false,
@@ -414,10 +462,12 @@ export default defineSim({
       maskOn: false, infected: false, illnessTicks: 0,
       scannedUntil: 0, cures: 0, scans: 0
     };
+    syncModuInventory(state.players[id].inventory, state.players[id].tool, state.players[id].doses, state.players[id].cleanerCharges, state.players[id].blowerCharges);
     moduRuntime.emitTrigger("playerJoinsGame", { state, playerId: id, frame: ctx.frame });
   },
   leave(state, id) {
     delete state.players[id];
+    state.projectiles = state.projectiles.filter(projectile => projectile.ownerPlayerId !== id);
     moduRuntime.emitTrigger("playerLeavesGame", { state, playerId: id, frame: state.round.elapsedFrames });
   },
   onInput(state, id, input) {
@@ -428,7 +478,9 @@ export default defineSim({
       Math.max(-1, Math.min(1, input.move[1] / 127))
     ];
     p.aim = input.aim;
+    p.rotation = (p.aim / 65535) * Math.PI * 2;
     p.tool = Math.max(0, Math.min(4, input.tool));
+    syncModuInventory(p.inventory, p.tool, p.doses, p.cleanerCharges, p.blowerCharges);
     p.fire = input.buttons.fire;
     p.cureTap = input.buttons.cure;
     p.maskTap = input.buttons.mask;
@@ -496,6 +548,7 @@ export default defineSim({
         useSelectedTool(state, p, frame);
         p.nextFireFrame = frame + (p.tool === TOOL_SCAN ? 12 : p.tool === TOOL_BAT ? 18 : 25);
       }
+      syncModuInventory(p.inventory, p.tool, p.doses, p.cleanerCharges, p.blowerCharges);
     }
 
     // Civilians wander and infected civilians drift toward nearby people.
@@ -535,6 +588,7 @@ export default defineSim({
           if (!c.infected) { chosenX = c.moveX; chosenY = c.moveY; }
         }
         const civSpeed = c.infected ? 0.8 : 0.55;
+        c.rotation = Math.atan2(chosenY, chosenX);
         const moved = moveWithMapCollision(c.x, c.y, chosenX * civSpeed, chosenY * civSpeed, CIVILIAN_RADIUS);
         const resolved = resolveCircleAgainstDebris(c.x, c.y, moved.x, moved.y, CIVILIAN_RADIUS, state.debris);
         const didNotMove = resolved.x === c.x && resolved.y === c.y;
@@ -564,7 +618,9 @@ export default defineSim({
       }
     }
 
-    // The original frameTick script now dispatches to native deterministic physics handlers.
+    // Real server-authoritative Modu projectile entities move and collide at fixed tick rate.
+    stepModuProjectiles(state, frame);
+    // The original frameTick script dispatches to native deterministic physics handlers.
     moduRuntime.emitTrigger("frameTick", { state, frame });
 
     // The original game pauses the outbreak during a short preparation countdown.
@@ -650,6 +706,7 @@ export default defineSim({
       players: state.players,
       civilians: state.civilians,
       debris: state.debris,
+      projectiles: state.projectiles,
       sterileZones: state.sterileZones,
       pulses: state.pulses,
       round: state.round

@@ -70,3 +70,11 @@ No files were committed to your GitHub repository as part of this work.
 - The original action trees are preserved in the Modu manifest. Not every legacy UI, admin, chat, or Taro action block has a native port; unsupported blocks remain explicitly marked instead of being falsely reported as executed.
 
 The modd.io SDK remains the room authority and renderer host. The independent Modu Engine server/network/renderer is not started in the same room because that would create competing simulation authorities.
+
+## Integração Modu v4: entidades, projéteis e física
+
+- `engine/modu-game-systems.ts` fornece modelos ativos para Unit, Player, Item, Projectile e Inventory. O inventário acompanha as cinco ferramentas e sincroniza quantidades com o estado autoritativo.
+- Scanner e Vaccine passam a gerar projéteis sincronizados na simulação: eles avançam em ticks fixos, colidem com civis vivos e aplicam a leitura/cura no impacto; uma vacina perdida ou usada num civil não infectado devolve a dose.
+- A física dos detritos usa Separating Axis Theorem (OBB/SAT), correção ponderada por massa, restituição, fricção e rotação. O sprite e a hitbox retangular do jogador usam a direção da mira sincronizada.
+- A renderização desativa suavização e sobrepõe levemente os tiles vizinhos para eliminar emendas de 1 px em zooms fracionários. Foram removidos o círculo de contorno e a aura circular do jogador.
+- O manifesto Modu inclui tabelas originais de Unit/Item/Projectile/Player/BodyType e scripts globais e aninhados. A rede autoritativa continua sendo a do modd.io; scripts Taro de UI/admin/chat sem equivalente nativo seguem identificados como pendentes.

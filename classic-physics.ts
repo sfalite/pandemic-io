@@ -95,45 +95,107 @@ function wallOverlap(
   return false;
 }
 
+function projectedRadius(body: ClassicDebrisBody, axisX: number, axisY: number): number {
+  const axes = bodyAxes(body);
+  return Math.abs(axisX * axes.cos + axisY * axes.sin) * body.width / 2 +
+    Math.abs(-axisX * axes.sin + axisY * axes.cos) * body.height / 2;
+}
+
+/** Deterministic Separating Axis Theorem (SAT) contacts with mass-weighted correction and friction. */
 function collideDebrisPairs(bodies: ClassicDebrisBody[]): void {
   const ordered = [...bodies].sort(compareBodyIds);
   for (let i = 0; i < ordered.length; i++) {
     const a = ordered[i];
     for (let j = i + 1; j < ordered.length; j++) {
       const b = ordered[j];
-      const aAngle = a.rotation * PI_OVER_180;
-      const bAngle = b.rotation * PI_OVER_180;
-      const aCos = Math.abs(Math.cos(aAngle)), aSin = Math.abs(Math.sin(aAngle));
-      const bCos = Math.abs(Math.cos(bAngle)), bSin = Math.abs(Math.sin(bAngle));
-      const aHalfX = aCos * a.width / 2 + aSin * a.height / 2;
-      const aHalfY = aSin * a.width / 2 + aCos * a.height / 2;
-      const bHalfX = bCos * b.width / 2 + bSin * b.height / 2;
-      const bHalfY = bSin * b.width / 2 + bCos * b.height / 2;
-      const overlapX = aHalfX + bHalfX - Math.abs(a.x - b.x);
-      const overlapY = aHalfY + bHalfY - Math.abs(a.y - b.y);
-      if (overlapX <= 0 || overlapY <= 0) continue;
-      const e = clamp(Math.min(a.restitution, b.restitution), 0, 1);
-      if (overlapX < overlapY) {
-        const normal = a.x <= b.x ? -1 : 1;
-        const correction = overlapX / 2 + PENETRATION_SLOP;
-        a.x += normal * correction;
-        b.x -= normal * correction;
-        const av = a.vx;
-        const bv = b.vx;
-        const relative = av - bv;
-        a.vx -= (1 + e) * relative * 0.5;
-        b.vx += (1 + e) * relative * 0.5;
-      } else {
-        const normal = a.y <= b.y ? -1 : 1;
-        const correction = overlapY / 2 + PENETRATION_SLOP;
-        a.y += normal * correction;
-        b.y -= normal * correction;
-        const av = a.vy;
-        const bv = b.vy;
-        const relative = av - bv;
-        a.vy -= (1 + e) * relative * 0.5;
-        b.vy += (1 + e) * relative * 0.5;
+      const aAxes = bodyAxes(a);
+      const bAxes = bodyAxes(b);
+      const axes = [
+        { x: aAxes.cos, y: aAxes.sin },
+        { x: -aAxes.sin, y: aAxes.cos },
+        { x: bAxes.cos, y: bAxes.sin },
+        { x: -bAxes.sin, y: bAxes.cos },
+      ];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      let smallestOverlap = Infinity;
+      let normalX = 0;
+      let normalY = 0;
+      let separated = false;
+      for (const axis of axes) {
+        const centerDistance = dx * axis.x + dy * axis.y;
+        const overlap = projectedRadius(a, axis.x, axis.y) + projectedRadius(b, axis.x, axis.y) - Math.abs(centerDistance);
+        if (overlap <= 0) { separated = true; break; }
+        if (overlap < smallestOverlap) {
+          smallestOverlap = overlap;
+          const sign = centerDistance < 0 ? -1 : 1;
+          normalX = axis.x * sign;
+          normalY = axis.y * sign;
+        }
       }
+      if (separated || smallestOverlap <= 0) continue;
+
+      const inverseMassA = 1 / Math.max(0.25, a.density);
+      const inverseMassB = 1 / Math.max(0.25, b.density);
+      const inverseMassTotal = inverseMassA + inverseMassB;
+      const correction = Math.max(0, smallestOverlap - PENETRATION_SLOP) * 0.72 / inverseMassTotal;
+      a.x -= normalX * correction * inverseMassA;
+      a.y -= normalY * correction * inverseMassA;
+      b.x += normalX * correction * inverseMassB;
+      b.y += normalY * correction * inverseMassB;
+
+      const contactX = (a.x + b.x) * 0.5;
+      const contactY = (a.y + b.y) * 0.5;
+      const armAX = contactX - a.x;
+      const armAY = contactY - a.y;
+      const armBX = contactX - b.x;
+      const armBY = contactY - b.y;
+      const omegaA = a.angularVelocity * PI_OVER_180;
+      const omegaB = b.angularVelocity * PI_OVER_180;
+      const velocityAX = a.vx - omegaA * armAY;
+      const velocityAY = a.vy + omegaA * armAX;
+      const velocityBX = b.vx - omegaB * armBY;
+      const velocityBY = b.vy + omegaB * armBX;
+      const relativeX = velocityBX - velocityAX;
+      const relativeY = velocityBY - velocityAY;
+      const normalSpeed = relativeX * normalX + relativeY * normalY;
+      if (normalSpeed >= 0) continue;
+
+      const restitution = clamp(Math.min(a.restitution, b.restitution), 0, 0.35);
+      const normalImpulse = -(1 + restitution) * normalSpeed / inverseMassTotal;
+      let impulseX = normalImpulse * normalX;
+      let impulseY = normalImpulse * normalY;
+      a.vx -= impulseX * inverseMassA;
+      a.vy -= impulseY * inverseMassA;
+      b.vx += impulseX * inverseMassB;
+      b.vy += impulseY * inverseMassB;
+
+      const tangentRawX = relativeX - normalSpeed * normalX;
+      const tangentRawY = relativeY - normalSpeed * normalY;
+      const tangentLength = Math.hypot(tangentRawX, tangentRawY);
+      if (tangentLength > 0.0001) {
+        const tangentX = tangentRawX / tangentLength;
+        const tangentY = tangentRawY / tangentLength;
+        const frictionCoefficient = Math.sqrt(Math.max(0, a.friction) * Math.max(0, b.friction));
+        const tangentImpulse = clamp(-(relativeX * tangentX + relativeY * tangentY) / inverseMassTotal, -normalImpulse * frictionCoefficient, normalImpulse * frictionCoefficient);
+        impulseX = normalImpulse * normalX + tangentImpulse * tangentX;
+        impulseY = normalImpulse * normalY + tangentImpulse * tangentY;
+        a.vx -= tangentImpulse * tangentX * inverseMassA;
+        a.vy -= tangentImpulse * tangentY * inverseMassA;
+        b.vx += tangentImpulse * tangentX * inverseMassB;
+        b.vy += tangentImpulse * tangentY * inverseMassB;
+      }
+
+      const inertiaA = Math.max(1, Math.max(0.25, a.density) * (a.width * a.width + a.height * a.height) / 12);
+      const inertiaB = Math.max(1, Math.max(0.25, b.density) * (b.width * b.width + b.height * b.height) / 12);
+      a.angularVelocity -= (armAX * impulseY - armAY * impulseX) / inertiaA / PI_OVER_180;
+      b.angularVelocity += (armBX * impulseY - armBY * impulseX) / inertiaB / PI_OVER_180;
+      a.angularVelocity = clamp(a.angularVelocity, -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED);
+      b.angularVelocity = clamp(b.angularVelocity, -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED);
+      a.vx = clamp(a.vx, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+      a.vy = clamp(a.vy, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+      b.vx = clamp(b.vx, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
+      b.vy = clamp(b.vy, -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED);
     }
   }
 }
@@ -151,8 +213,8 @@ export function stepClassicDebris(
   mapRows: number,
 ): void {
   for (const body of [...bodies].sort(compareBodyIds)) {
-    const linearDamping = 1 / (1 + Math.max(0, body.linearDamping) / 20);
-    const angularDamping = 1 / (1 + Math.max(0, body.angularDamping) / 20);
+    const linearDamping = 1 / (1 + Math.max(0, body.linearDamping) / 400);
+    const angularDamping = 1 / (1 + Math.max(0, body.angularDamping) / 400);
     body.vx *= linearDamping;
     body.vy *= linearDamping;
     body.angularVelocity *= angularDamping;
@@ -278,8 +340,9 @@ export function resolvePlayerCivilianCollisions(
 ): void {
   const playerIds = Object.keys(players).sort();
   const civilianIds = Object.keys(civilians).sort();
-  const halfWidth = 20;
-  const halfHeight = 20;
+  // Original bodyTypes.default is a 54x44 rectangle; the collider rotates with aim.
+  const halfWidth = 27;
+  const halfHeight = 22;
   const civilianRadius = 20;
   for (let pass = 0; pass < 2; pass++) {
     for (const playerId of playerIds) {
@@ -292,7 +355,7 @@ export function resolvePlayerCivilianCollisions(
         if (civilian.dead) continue;
         let dx = civilian.x - player.x;
         let dy = civilian.y - player.y;
-        if (dx * dx + dy * dy > 58 * 58) continue;
+        if (dx * dx + dy * dy > 90 * 90) continue;
         const localX = dx * cos + dy * sin;
         const localY = -dx * sin + dy * cos;
         const closestX = Math.max(-halfWidth, Math.min(halfWidth, localX));
