@@ -1,0 +1,6 @@
+Pandemic.io — Modu active runtime patch
+Build: MODU-ACTIVE-RUNTIME-R1-2026-12-07
+
+This overlay replaces the runtime interpreter and client entrypoint. It connects official TriggerManager, ConditionEvaluator, VariableStore and EventEmitter modules to the existing modd.io-authoritative simulation and displays live interpreter diagnostics in game.
+
+It deliberately does not start LocalGameSession, Modu transports, a second network authority, or PhysicsWorld3d/Rapier in this 2D game.
